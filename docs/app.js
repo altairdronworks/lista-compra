@@ -54,7 +54,6 @@ function pinta() {
   visibles = orden().filter(x => porS[x]);
   for (const id of filas.keys()) if (!l.some(i => i.id === id)) filas.delete(id);
   $('#vacia').hidden = l.length > 0;
-  $('#provisional').hidden = !!s.uno('ajuste', 'orden');
   $('#estado').dataset.n = l.length; textoEstado();
 }
 let red = 'abre', pend = 0;
@@ -224,7 +223,7 @@ function fichaPasillo(x) {
 const refresca = () => { if ($('#pasillos').open) { borrador = orden(); pintaOrden(); } };
 $('#nuevoPasillo').onclick = () => fichaPasillo(null);
 const abreOrden = () => { borrador = orden(); pintaOrden(); $('#pasillos').showModal(); };
-$('#abrePasillos').onclick = $('#ordena').onclick = abreOrden;
+$('#abrePasillos').onclick = abreOrden;
 $('#ordenListo').onclick = () => $('#pasillos').close();
 $('#pasillos').onclose = () => { if ($('#aviso').parentElement === $('#pasillos')) document.body.append($('#aviso')); };
 

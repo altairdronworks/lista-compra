@@ -28,7 +28,6 @@ ul,ol{list-style:none;margin:0;padding:0}
 .prod{flex:1;text-align:left;padding:12px 0;min-height:64px;display:flex;gap:2px 12px;align-items:baseline;align-content:center;flex-wrap:wrap}
 .prod b{font-size:20px;line-height:28px;font-weight:600;overflow-wrap:anywhere}.prod span{color:var(--soft)}
 .quita{color:var(--verde);width:56px;height:52px;border-radius:16px;background:var(--l2);display:grid;place-items:center;flex:none}.quita:active{background:#c3e5cc}
-#provisional{margin-block:0 16px;padding:0 8px;font-size:14px;line-height:20px;color:var(--soft)}#provisional button{padding:4px 0;color:var(--verde);font-weight:600;text-decoration:underline;text-underline-offset:4px}
 #vacia{margin-top:16vh;padding:0 16px;text-align:center}#vacia h2{font:700 32px/40px var(--tit);letter-spacing:-.02em;margin:0 0 8px}#vacia p{color:var(--soft);margin:0}
 #barra{position:absolute;z-index:6;left:50%;translate:-50%;bottom:calc(12px + var(--abajo));width:min(calc(100% - 16px),640px);border-radius:24px;padding:8px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
 #texto{flex:1;resize:none;border:1px solid var(--edge);background:var(--campo);border-radius:16px;padding:19px 14px;min-height:64px;line-height:24px}#texto::placeholder{color:var(--soft);opacity:1}

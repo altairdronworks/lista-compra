@@ -47,7 +47,7 @@ try {
   await A.p.click('.opciones button:has-text("Papel")'); await espera(async () => !(await lista(I.p)).flat().includes('Papel higiénico'), 'código desconocido: pregunta y quita'); await A.p.click('#cierraCamara');
   // orden de pasillos
   await I.p.focus('#lista .asa'); await I.p.keyboard.press('ArrowDown');
-  await espera(async () => (await lista(A.p))[0]?.[0] === 'Pan de molde y tostado', 'el orden de pasillos se comparte'); assert(await A.p.$eval('#provisional', e => e.hidden));
+  await espera(async () => (await lista(A.p))[0]?.[0] === 'Pan de molde y tostado', 'el orden de pasillos se comparte');
   // leer en voz alta
   await A.p.evaluate(() => { window.__dicho = []; const y = window.speechSynthesis; y.speak = u => { window.__dicho.push(u.text); window.__ult = u; }; y.cancel = () => {}; });
   await A.p.click('#lee-lista'); const dicho = await A.p.evaluate(() => window.__dicho), esp = await lista(A.p);
