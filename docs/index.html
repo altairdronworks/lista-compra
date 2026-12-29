@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Lista de la compra</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://qaohtunagmafizdnonbb.supabase.co https://world.openfoodfacts.org">
+<meta name="theme-color" content="#081629">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Compra">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" href="icono-192.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Compra</h1><p id="estado" role="status">Abriendo la lista</p></div>
+  <button id="abrePasillos" class="plano">Pasillos</button>
+  <button id="invita" class="plano" aria-label="Invitar"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 7v6M16 10h6"/></svg></button>
+</header>
+  <p id="provisional" hidden>Orden de pasillos provisional. <button id="ordena">Cambiarlo</button></p>
+  <div id="lista"></div>
+  <div id="vacia" hidden><h2>No falta nada</h2><p>Pulsa el micrófono y di, por ejemplo: «leche, huevos y dos kilos de patatas».</p></div>
+</main>
+<div id="aviso" role="status" aria-live="polite" hidden><span></span><button>Deshacer</button></div>
+<form id="barra" autocomplete="off">
+  <p id="oyendo" hidden></p>
+  <textarea id="texto" rows="1" placeholder="Escribe o dicta" aria-label="Productos que faltan" enterkeyhint="done"></textarea>
+  <button type="submit" id="anade" aria-label="Añadir a la lista" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" id="micro" aria-label="Dictar"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button type="button" id="escanea" aria-label="Leer código de barras"><svg viewBox="0 0 24 24"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M17.5 6v12M20 6v12"/></svg></button>
+</form>
+<dialog id="camara" aria-label="Lector de códigos">
+  <video playsinline muted></video><div class="mira"></div>
+  <p id="lee" role="status">Apunta al código de barras</p>
+  <button id="cierraCamara">Cerrar</button>
+</dialog>
+<dialog id="elige" class="hoja"><h2></h2><p></p><div class="opciones"></div><button class="cierra">Ninguno de estos</button></dialog>
+<dialog id="edita" class="hoja">
+  <h2>Editar producto</h2>
+  <form method="dialog">
+    <label>Producto<input id="eNombre" required maxlength="80"></label>
+    <label>Cantidad<input id="eCantidad" maxlength="30" placeholder="1"></label>
+    <label>Pasillo<select id="eSeccion"></select></label>
+    <button class="fuerte" value="ok">Guardar</button>
+  </form>
+  <button class="cierra">Cancelar</button>
+</dialog>
+<dialog id="pasillos" class="hoja">
+  <h2>Orden de los pasillos</h2><p>De la entrada a las cajas. Lo que cambies vale para los dos móviles.</p>
+  <ol></ol><button class="fuerte" id="guardaOrden">Guardar orden</button><button class="cierra">Cancelar</button>
+</dialog>
+<dialog id="entra" class="hoja">
+  <h2></h2><p></p>
+  <form method="dialog">
+    <input type="text" name="username" autocomplete="username" value="compra" hidden>
+    <label>Contraseña<input id="pase" type="password" minlength="8" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <label class="ver"><input type="checkbox" id="ver"> Ver lo que escribo</label>
+    <button class="fuerte">Entrar</button>
+  </form>
+  <p id="malPase" role="alert" hidden></p>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

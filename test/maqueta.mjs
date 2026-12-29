@@ -1,0 +1,13 @@
+import { chromium, devices } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }), c = await b.newContext({ ...devices['Pixel 7'], viewport: { width: 384, height: 780 } }), p = await c.newPage(), er = [];
+p.on('console', m => m.type() === 'error' && er.push(m.text())); p.on('pageerror', e => er.push(String(e)));
+const n = () => p.$$eval('.prod', x => x.length), f = x => p.screenshot({ path: `/tmp/maq/${x}.png` });
+await p.goto('file:///mnt/project-files/app-compra/maqueta/index.html'); await p.waitForTimeout(500); await f('1'); console.log('inicio', await n());
+await p.click('#micro'); await p.waitForTimeout(1500); await f('2'); await p.waitForTimeout(2500); await f('3'); console.log('dictado', await n());
+await p.click('#escanea'); await p.waitForTimeout(1000); await f('4'); await p.waitForSelector('#elige[open]', { timeout: 9000 }); await p.waitForTimeout(300); await f('5'); console.log('escáner', await n());
+await p.click('#elige .opciones button'); await p.click('#cierraCamara'); console.log('elegido', await n());
+await p.click('#abrePasillos'); await p.waitForTimeout(200); await f('6'); await p.click('#pasillos .cierra');
+await p.click('#verPase'); await p.waitForTimeout(200); await f('7'); await p.click('#entra .fuerte'); await p.waitForTimeout(200);
+await p.click('.prod'); await p.waitForTimeout(200); await f('8'); await p.click('#edita .cierra');
+while (await n()) await p.click('.quita'); await p.waitForTimeout(1500); await f('9');
+console.log('errores', er); await b.close();
