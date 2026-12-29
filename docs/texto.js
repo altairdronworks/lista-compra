@@ -110,3 +110,7 @@ export function candidatos(descripcion, items) {
     return { it, p: todo.filter(r => d.has(r)).length + todo.filter(r => d.has(r)).length / todo.length, exacto: todo.every(r => d.has(r)) };
   }).filter(Boolean).sort((a, b) => b.p - a.p);
 }
+
+// «1 kg» se lee «1 kilo». El resto se deja como está.
+const UNIDAD = { kg: ['kilo', 'kilos'], g: ['gramo', 'gramos'], gr: ['gramo', 'gramos'], l: ['litro', 'litros'], ml: ['mililitro', 'mililitros'], cl: ['centilitro', 'centilitros'], ud: ['unidad', 'unidades'], uds: ['unidad', 'unidades'] };
+export const diCantidad = c => c.replace(/(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|cl|l|uds|ud)\b\.?/gi, (_, n, u) => `${n} ${UNIDAD[u.toLowerCase()][n === '1' ? 0 : 1]}`);

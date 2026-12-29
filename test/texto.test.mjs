@@ -27,3 +27,4 @@ test('candidatos', () => {
   assert.equal(candidatos('Tomate frito estilo casero', l)[0].it.nombre, 'Tomate frito');
   assert.equal(candidatos('Galletas María', l).length, 0);
 });
+test('cantidades en voz alta', async () => { const { diCantidad: d } = await import('../docs/texto.js'); assert.deepEqual(['1 kg', '2 kg', '500 g', '1,5 l', '1 docena', '6', '2 bandejas'].map(d), ['1 kilo', '2 kilos', '500 gramos', '1,5 litros', '1 docena', '6', '2 bandejas']); });

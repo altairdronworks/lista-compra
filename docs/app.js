@@ -1,5 +1,5 @@
 import { SECCIONES, NOMBRE } from './datos.js';
-import { productos, seccionDe, candidatos, clave as claveTexto } from './texto.js';
+import { productos, seccionDe, candidatos, diCantidad, clave as claveTexto } from './texto.js';
 import { Sinc, llama } from './sinc.js';
 import { arrastrable, asa } from './arrastra.js';
 
@@ -89,11 +89,32 @@ caja.oninput = ajusta;
 caja.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#barra').requestSubmit(); } };
 $('#barra').onsubmit = e => { e.preventDefault(); if (anadir(caja.value)) { caja.value = ''; ajusta(); } };
 
+/* ---------- leer la lista en voz alta ---------- */
+const lector2 = window.speechSynthesis, altavoz = $('#lee-lista');
+let leyendo = null;
+const calla = () => { leyendo = null; lector2?.cancel(); altavoz.classList.remove('activo'); altavoz.setAttribute('aria-label', 'Leer en voz alta lo que falta'); };
+altavoz.hidden = !lector2;
+altavoz.onclick = () => {
+  if (leyendo) { calla(); return; }
+  const l = items(), frases = visibles.map(x => NOMBRE[x] + ': ' + l.filter(i => (NOMBRE[i.seccion] ? i.seccion : 'otros') === x).sort((a, b) => a.t - b.t).map(i => i.nombre + (i.cantidad ? ', ' + diCantidad(i.cantidad) : '')).join('; ') + '.');
+  frases.unshift(!l.length ? 'No falta nada.' : l.length === 1 ? 'Falta un producto.' : `Faltan ${l.length} productos.`);
+  lector2.cancel();
+  const voces = lector2.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang)), voz2 = voces.find(v => /^es[-_]ES/i.test(v.lang)) || voces[0];
+  // Una frase por pasillo: Chrome corta las lecturas largas. Se guardan aquí para que no se pierda el aviso de fin.
+  const us = frases.map(f => Object.assign(new SpeechSynthesisUtterance(f), { lang: 'es-ES', rate: .95 }, voz2 && { voice: voz2 }));
+  leyendo = us;
+  us.at(-1).onend = () => { if (leyendo === us) calla(); };
+  for (const u of us) { u.onerror = e => { if (leyendo !== us) return; calla(); if (!['interrupted', 'canceled'].includes(e.error)) avisa('Este móvil no ha podido leer la lista en voz alta'); }; lector2.speak(u); }
+  altavoz.classList.add('activo'); altavoz.setAttribute('aria-label', 'Parar de leer');
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && leyendo) calla(); });
+
 const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
 let voz, sinVoz = !Voz;
 function conTeclado() { caja.focus(); caja.placeholder = 'Pulsa el micrófono del teclado y habla'; avisa('Pulsa el micrófono del teclado, dicta y toca el botón +'); }
 micro.onclick = () => {
   if (voz) { voz.stop(); return; }
+  if (leyendo) calla(); // que no se escuche a sí misma
   if (sinVoz) { conTeclado(); return; }
   let final = '', parcial = '', fallo;
   const oye = $('#oyendo'), v = voz = new Voz();
