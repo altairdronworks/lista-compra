@@ -51,7 +51,7 @@ let red = 'abre', pend = 0;
 const luz = () => { document.body.dataset.luz = voz ? 'marcha' : red === 'fuera' ? 'aviso' : +$('#estado').dataset.n ? '' : 'hecho'; };
 function textoEstado() {
   const n = +$('#estado').dataset.n || 0;
-  $('#estado').textContent = (!n ? 'Todo comprado' : n === 1 ? 'Falta 1 producto' : `Faltan ${n} productos`) + (red === 'fuera' ? (pend ? '. Sin conexión, se enviará luego' : '. Sin conexión') : ''); luz();
+  $('#estado').textContent = (!n ? 'Todo comprado' : n === 1 ? 'Falta 1' : `Faltan ${n}`) + (red === 'fuera' ? (pend ? '. Sin conexión, se enviará luego' : '. Sin conexión') : ''); luz();
 }
 
 let tAviso;
