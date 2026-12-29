@@ -54,8 +54,19 @@
   <button class="cierra">Cancelar</button>
 </dialog>
 <dialog id="pasillos" class="hoja">
-  <h2>Orden de los pasillos</h2><p>De la entrada a las cajas. Arrástralos por los puntos. Se guarda solo y vale para los dos móviles.</p>
-  <ol></ol><button class="fuerte" id="ordenListo">Listo</button>
+  <h2>Orden de los pasillos</h2><p>De la entrada a las cajas. Arrástralos por los puntos. Toca un nombre para cambiarlo, dividirlo o juntarlo. Se guarda solo.</p>
+  <button type="button" class="otro" id="nuevoPasillo">Añadir un pasillo</button><ol></ol><button class="fuerte" id="ordenListo">Listo</button>
+</dialog>
+<dialog id="ficha" class="hoja">
+  <h2></h2>
+  <form method="dialog">
+    <label>Nombre<input id="pNombre" required maxlength="40" autocomplete="off"></label>
+    <label>Productos que van aquí (opcional)<input id="pProductos" autocomplete="off" placeholder="agua con gas, gaseosa"></label>
+    <label>Va detrás de<select id="pDetras"></select></label>
+    <label>Juntarlo con<select id="pJunta"></select></label>
+    <button class="fuerte" value="ok">Guardar</button>
+  </form>
+  <button class="cierra">Cancelar</button>
 </dialog>
 <dialog id="entra" class="hoja">
   <h2></h2><p></p>

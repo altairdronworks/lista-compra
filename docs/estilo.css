@@ -45,7 +45,7 @@ dialog{border:0;color:var(--ink);background:var(--lleno)}dialog::backdrop{backgr
 .hoja .ver{display:flex;align-items:center;gap:12px;min-height:48px;margin:-8px 0 8px;font-size:16px}.hoja .ver input{width:24px;height:24px;margin:0;accent-color:var(--verde)}
 .fuerte,.cierra{width:100%;min-height:56px;border-radius:16px;font-weight:700}.fuerte{font-size:18px}.cierra{color:var(--verde);margin-top:8px}
 .opciones{display:grid;gap:8px}.opciones button{min-height:56px;text-align:left;padding:8px 16px;border-radius:16px;background:var(--l2);font-size:18px;font-weight:600}
-#pasillos ol{margin-bottom:16px}#pasillos li{display:flex;align-items:center;gap:8px;min-height:64px;border-top:1px solid var(--raya)}#pasillos li:first-child{border:0}#pasillos li span{flex:1;font-weight:600}#pasillos li button{width:48px;height:48px;border-radius:16px;background:var(--l2);display:grid;place-items:center}#pasillos li button:disabled{opacity:.25}
+#pasillos ol{margin-bottom:16px}#pasillos li{display:flex;align-items:center;gap:8px;min-height:56px;border-top:1px solid var(--raya)}#pasillos li:first-child{border:0}
 #ordenListo{position:sticky;bottom:0}
 #malPase{color:var(--mal)!important;margin-top:12px!important}
 #camara{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;background:#000;color:#fff;overflow:hidden}
@@ -60,3 +60,5 @@ button:disabled{opacity:.6}
 .resumen{display:none}.plegada ul{display:none}.plegada .resumen{display:block;margin:-6px 0 8px;font-size:14px;line-height:20px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lista.plegada{gap:8px}.arrastra{user-select:none;-webkit-user-select:none}.arrastra>*{transition:transform .16s}.arrastra>.cogido{transition:none;position:relative;z-index:2;background:#fff;border-radius:24px;box-shadow:0 12px 28px rgba(18,74,42,.32);outline:2px solid var(--verde)}
 #pasillos li button.asa{background:none;width:48px}#pasillos li{gap:4px}
+#pasillos .nombre{flex:1;display:flex;align-items:center;gap:8px;min-height:52px;text-align:left;font-weight:600;padding:4px 0}.nombre i{color:var(--soft)}.nombre svg{width:18px;height:18px}
+.otro{width:100%;min-height:52px;border-radius:16px;background:var(--l2);color:var(--verde);font-weight:700;margin-bottom:8px}

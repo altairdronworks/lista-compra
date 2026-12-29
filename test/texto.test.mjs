@@ -18,7 +18,7 @@ const casos = {
   'leche.\nPan.': ['Leche', 'Pan'],
 };
 for (const [t, e] of Object.entries(casos)) test('dicta: ' + t, () => assert.deepEqual(f(t), e));
-const sec = { 'Leches sin lactosa': 'lacteos', 'Tomate frito': 'conservas', 'Tomates': 'fruta', 'Pechuga de pavo': 'charcuteria', 'Pechuga de pollo': 'carne', 'Pan rallado': 'panaderia', 'Guisantes congelados': 'congelados', 'Papel higiénico': 'limpieza', 'Patatas fritas': 'aperitivos', 'Nueces': 'aperitivos', 'Piña': 'fruta', 'Té': 'cafe', 'Cosa rara': 'otros', 'Champú de coco': 'higiene', 'Yogur de fresa': 'yogures', 'Panes': 'panaderia', 'Salmón congelado': 'congelados', 'Pañales': 'bebe' };
+const sec = { 'Leches sin lactosa': 'lacteos', 'Tomate frito': 'tomatefrito', 'Tomates': 'verdura', 'Agua': 'agua', 'Coca cola': 'bebidas', 'Cerveza': 'cerveza', 'Zumo de naranja': 'zumos', 'Lavavajillas': 'vajilla', 'Pastillas para el lavavajillas': 'vajilla', 'Agua oxigenada': 'botiquin', 'Pechuga de pavo': 'charcuteria', 'Pechuga de pollo': 'carne', 'Pan rallado': 'molde', 'Guisantes congelados': 'congelados', 'Papel higiénico': 'papel', 'Patatas fritas': 'aperitivos', 'Nueces': 'frutossecos', 'Piña': 'fruta', 'Té': 'infusiones', 'Cosa rara': 'otros', 'Champú de coco': 'pelo', 'Yogur de fresa': 'yogures', 'Panes': 'panaderia', 'Salmón congelado': 'congelados', 'Pañales': 'bebe' };
 for (const [n, s] of Object.entries(sec)) test('pasillo: ' + n, () => assert.equal(seccionDe(n), s));
 test('aprende el pasillo', () => assert.equal(seccionDe('Leches', { lech: 'bebidas' }), 'bebidas'));
 test('candidatos', () => {

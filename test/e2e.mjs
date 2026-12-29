@@ -31,7 +31,7 @@ try {
   await entra(I.p, 'pan con tomate'); await I.p.waitForSelector('#entra', { state: 'hidden' }); ok('el segundo entra con la contraseña');
   await A.p.evaluate(() => { window.__voz = 'papel higiénico dos leches tomates pan de molde y seis huevos'; }); await A.p.click('#micro');
   await espera(async () => (await lista(I.p)).flat().includes('Leches 2'), 'lo dictado en Android llega al iPhone');
-  assert.deepEqual((await lista(I.p)).map(x => x[0]), ['Fruta y verdura', 'Panadería y bollería', 'Huevos', 'Leche, mantequilla y nata', 'Limpieza y papel']); ok('sale por pasillos');
+  assert.deepEqual((await lista(I.p)).map(x => x[0]), ['Verdura y ensaladas', 'Pan de molde y tostado', 'Huevos', 'Leche', 'Papel higiénico y de cocina']); ok('sale por pasillos');
   await I.p.screenshot({ path: fin + '/iphone.png' });
   await I.p.click('[aria-label="Quitar Tomates"]'); await espera(async () => !(await lista(A.p)).flat().includes('Tomates'), 'quitar en iPhone lo quita en Android');
   await I.p.click('#aviso button'); await espera(async () => (await lista(A.p)).flat().includes('Tomates'), 'deshacer lo devuelve en los dos');
@@ -46,8 +46,8 @@ try {
   A.p.__off = {}; await A.p.reload(); await A.p.waitForSelector('#lista li'); await A.p.click('#escanea'); await A.p.waitForSelector('#elige[open]'); await A.p.screenshot({ path: fin + '/elige.png' });
   await A.p.click('.opciones button:has-text("Papel")'); await espera(async () => !(await lista(I.p)).flat().includes('Papel higiénico'), 'código desconocido: pregunta y quita'); await A.p.click('#cierraCamara');
   // orden de pasillos
-  await I.p.click('#abrePasillos'); await I.p.click('[aria-label="Bajar Fruta y verdura"]'); await I.p.click('#ordenListo');
-  await espera(async () => (await lista(A.p))[0]?.[0] === 'Panadería y bollería', 'el orden de pasillos se comparte'); assert(await A.p.$eval('#provisional', e => e.hidden));
+  await I.p.focus('#lista .asa'); await I.p.keyboard.press('ArrowDown');
+  await espera(async () => (await lista(A.p))[0]?.[0] === 'Pan de molde y tostado', 'el orden de pasillos se comparte'); assert(await A.p.$eval('#provisional', e => e.hidden));
   // leer en voz alta
   await A.p.evaluate(() => { window.__dicho = []; const y = window.speechSynthesis; y.speak = u => { window.__dicho.push(u.text); window.__ult = u; }; y.cancel = () => {}; });
   await A.p.click('#lee-lista'); const dicho = await A.p.evaluate(() => window.__dicho), esp = await lista(A.p);
@@ -65,6 +65,16 @@ try {
     assert.equal((await cab()).join(), antes.join()); ok('deslizar sobre un producto no mueve pasillos');
     await A.p.click('#abrePasillos'); const n0 = await A.p.$eval('#pasillos li:first-child span', e => e.textContent); await arrastra('#pasillos li:first-child .asa', (await A.p.locator('#pasillos li').nth(3).boundingBox()).y + 40);
     assert.equal(await A.p.$eval('#pasillos li:nth-child(4) span', e => e.textContent), n0); ok('arrastrar en la ventana de pasillos'); await A.p.click('#ordenListo'); }
+  // crear, renombrar, juntar y recuperar pasillos
+  { const p = A.p, nombres = q => q.$$eval('#pasillos .nombre', x => x.map(y => y.textContent)), cab = async q => (await lista(q)).map(x => x[0]);
+    await p.click('#abrePasillos'); await p.click('#nuevoPasillo'); await p.fill('#pNombre', 'Tomates sueltos'); await p.fill('#pProductos', 'tomates, tomate cherry'); await p.selectOption('#pDetras', 'huevos'); await p.click('#ficha .fuerte');
+    let l = await nombres(p); assert.equal(l[l.indexOf('Huevos') + 1], 'Tomates sueltos'); assert.equal(l.length, 66);
+    await espera(async () => (await lista(I.p)).some(x => x[0] === 'Tomates sueltos' && x[1].startsWith('Tomates')), 'dividir: pasillo nuevo con sus productos, en los dos móviles');
+    await p.click('[aria-label="Cambiar Tomates sueltos"]'); await p.fill('#pNombre', 'Tomates'); await p.click('#ficha .fuerte'); await espera(async () => (await cab(I.p)).includes('Tomates'), 'renombrar');
+    await p.click('[aria-label="Cambiar Tomates"]'); await p.selectOption('#pJunta', 'huevos'); await p.click('#ficha .fuerte'); await espera(async () => { const x = (await lista(I.p)).find(x => x[0] === 'Huevos'); return x?.length === 3; }, 'juntar dos pasillos');
+    await p.click('#aviso button'); assert((await nombres(p)).includes('Tomates')); ok('deshacer al juntar');
+    await p.click('[aria-label="Cambiar Agua"]'); await p.selectOption('#pJunta', 'bebidas'); await p.click('#ficha .fuerte'); assert(!(await nombres(p)).includes('Agua')); await p.click('#nuevoPasillo'); await p.fill('#pNombre', 'agua'); await p.click('#ficha .fuerte'); assert((await nombres(p)).some(x => /^agua$/i.test(x))); assert.equal((await nombres(p)).length, 66); ok('recuperar un pasillo juntado');
+    await p.screenshot({ path: fin + '/pasillos.png' }); await p.click('[aria-label="Cambiar Tomates"]'); await p.waitForTimeout(200); await p.screenshot({ path: fin + '/ficha.png' }); await p.click('#ficha .cierra'); await p.click('#ordenListo'); }
   // mover de pasillo y aprender
   await A.p.click('.prod:has-text("Huevos")'); await A.p.selectOption('#eSeccion', 'quesos'); await A.p.click('#edita .fuerte'); await espera(async () => (await lista(I.p)).some(x => x[0] === 'Quesos' && x[1].startsWith('Huevos')), 'mover de pasillo');
   // sin cobertura

@@ -1,4 +1,4 @@
-import { SECCIONES, NOMBRE } from './datos.js';
+import { SECCIONES } from './datos.js';
 import { productos, seccionDe, candidatos, diCantidad, clave as claveTexto } from './texto.js';
 import { Sinc, llama } from './sinc.js';
 import { arrastrable, asa } from './arrastra.js';
@@ -10,9 +10,19 @@ const nuevoId = () => crypto.randomUUID();
 let s;
 
 /* ---------- lista ---------- */
+const BASE = new Map(SECCIONES.map(x => [x[0], x[1]]));
+// Cambios hechos en casa: nombres (id: nombre), nuevos (ids creados), junto (id: pasillo al que se ha juntado).
+const cambios = () => ({ nombres: {}, nuevos: [], junto: {}, ...s.uno('ajuste', 'pasillos') });
+const pasilloDe = (x, c = cambios()) => {
+  for (let n = 0; c.junto[x] && n < 50; n++) x = c.junto[x];
+  return BASE.has(x) || c.nuevos.includes(x) ? x : 'otros';
+};
+const nombreDe = (x, c = cambios()) => c.nombres[x] || BASE.get(x) || 'Pasillo';
 const orden = () => {
-  const g = s.uno('ajuste', 'orden')?.orden || [], base = SECCIONES.map(x => x[0]);
-  return [...g.filter(x => base.includes(x)), ...base.filter(x => !g.includes(x))];
+  const c = cambios(), todos = [...BASE.keys(), ...c.nuevos], o = (s.uno('ajuste', 'orden')?.orden || []).filter((x, i, l) => todos.includes(x) && l.indexOf(x) === i);
+  // Lo que no está en el orden guardado se pone detrás de su vecino de fábrica.
+  todos.forEach((x, i) => { if (!o.includes(x)) o.splice(BASE.has(x) ? (i ? o.indexOf(todos[i - 1]) + 1 : 0) : o.length, 0, x); });
+  return o.filter(x => !c.junto[x]);
 };
 const aprendido = () => Object.fromEntries(s.todos('seccion').map(d => [d.id, d.data.seccion]));
 const items = () => s.todos('item').map(d => ({ id: d.id, ...d.data }));
@@ -35,10 +45,10 @@ function fila(it) {
 let moviendo = false, visibles = [];
 function pinta() {
   if (moviendo) return; // al soltar se repinta
-  const l = items(), porS = {};
-  for (const it of l) (porS[NOMBRE[it.seccion] ? it.seccion : 'otros'] ??= []).push(it);
+  const l = items(), porS = {}, c = cambios();
+  for (const it of l) (porS[pasilloDe(it.seccion, c)] ??= []).push(it);
   $('#lista').replaceChildren(...orden().filter(x => porS[x]).map(x => el('section', {},
-    el('div', { className: 'cab' }, el('h2', {}, NOMBRE[x]), asa(NOMBRE[x])),
+    el('div', { className: 'cab' }, el('h2', {}, nombreDe(x, c)), asa(nombreDe(x, c))),
     el('p', { className: 'resumen', textContent: porS[x].sort((a, b) => a.t - b.t).map(i => i.nombre).join(', ') }),
     el('ul', {}, ...porS[x].map(fila)))));
   visibles = orden().filter(x => porS[x]);
@@ -58,7 +68,8 @@ let tAviso;
 function avisa(texto, deshacer) {
   const a = $('#aviso'); a.firstElementChild.textContent = texto;
   a.lastElementChild.hidden = !deshacer; a.lastElementChild.onclick = () => { a.hidden = true; deshacer(); };
-  if (camara.open) camara.append(a); else if (a.parentElement !== document.body) document.body.append(a);
+  const v = camara.open ? camara : $('#pasillos').open ? $('#pasillos') : null;
+  if (v) v.append(a); else if (a.parentElement !== document.body) document.body.append(a);
   a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 7000);
 }
 function quitar(id, texto, alDeshacer) {
@@ -96,7 +107,7 @@ const calla = () => { leyendo = null; lector2?.cancel(); altavoz.classList.remov
 altavoz.hidden = !lector2;
 altavoz.onclick = () => {
   if (leyendo) { calla(); return; }
-  const l = items(), frases = visibles.map(x => NOMBRE[x] + ': ' + l.filter(i => (NOMBRE[i.seccion] ? i.seccion : 'otros') === x).sort((a, b) => a.t - b.t).map(i => i.nombre + (i.cantidad ? ', ' + diCantidad(i.cantidad) : '')).join('; ') + '.');
+  const l = items(), frases = visibles.map(x => nombreDe(x) + ': ' + l.filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t).map(i => i.nombre + (i.cantidad ? ', ' + diCantidad(i.cantidad) : '')).join('; ') + '.');
   frases.unshift(!l.length ? 'No falta nada.' : l.length === 1 ? 'Falta un producto.' : `Faltan ${l.length} productos.`);
   lector2.cancel();
   const voces = lector2.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang)), voz2 = voces.find(v => /^es[-_]ES/i.test(v.lang)) || voces[0];
@@ -143,10 +154,10 @@ for (const d of document.querySelectorAll('.hoja')) { d.querySelector('.cierra')
 function editar(id) {
   const d = s.uno('item', id); if (!d) return;
   $('#eNombre').value = d.nombre; $('#eCantidad').value = d.cantidad || '';
-  $('#eSeccion').replaceChildren(...orden().map(x => el('option', { value: x, textContent: NOMBRE[x] }))); $('#eSeccion').value = NOMBRE[d.seccion] ? d.seccion : 'otros';
+  $('#eSeccion').replaceChildren(...orden().map(x => el('option', { value: x, textContent: nombreDe(x) }))); $('#eSeccion').value = pasilloDe(d.seccion);
   $('#edita form').onsubmit = () => {
     const nombre = $('#eNombre').value.trim() || d.nombre, seccion = $('#eSeccion').value;
-    if (seccion !== d.seccion) s.pon('seccion', claveTexto(nombre).slice(0, 120) || '_', { seccion });
+    if (seccion !== pasilloDe(d.seccion)) s.pon('seccion', claveTexto(nombre).slice(0, 120) || '_', { seccion });
     if (s.uno('item', id)) s.pon('item', id, { ...d, nombre, cantidad: $('#eCantidad').value.trim(), seccion });
   };
   $('#edita').showModal();
@@ -160,23 +171,62 @@ arrastrable($('#lista'), $('main'), {
     const x = visibles[de], vecino = visibles[a], antes = s.uno('ajuste', 'orden'), o = orden().filter(y => y !== x);
     o.splice(o.indexOf(vecino) + (a > de ? 1 : 0), 0, x);
     s.pon('ajuste', 'orden', { orden: o });
-    avisa(`${NOMBRE[x]}, movido`, () => s.pon('ajuste', 'orden', antes || {}, !antes));
+    avisa(`${nombreDe(x)}, movido`, () => s.pon('ajuste', 'orden', antes || {}, !antes));
   },
 });
 let borrador;
 const guardaOrden = () => s.pon('ajuste', 'orden', { orden: [...borrador] }); // a cada cambio: cerrar sin querer no pierde nada
 arrastrable($('#pasillos ol'), $('#pasillos'), { acaba(de, a) { if (de !== a) { borrador.splice(a, 0, ...borrador.splice(de, 1)); guardaOrden(); } pintaOrden(); } });
-function pintaOrden(foco) {
-  $('#pasillos ol').replaceChildren(...borrador.map((x, i) => {
-    const m = (d, t, p) => el('button', { type: 'button', disabled: i + d < 0 || i + d >= borrador.length, ariaLabel: `${t} ${NOMBRE[x]}`, innerHTML: `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
-      onclick: () => { borrador.splice(i, 1); borrador.splice(i + d, 0, x); guardaOrden(); pintaOrden([i + d, d]); } });
-    return el('li', {}, el('span', {}, NOMBRE[x]), m(-1, 'Subir', 'M6 15l6-6 6 6'), m(1, 'Bajar', 'M6 9l6 6 6-6'), asa(NOMBRE[x]));
+function pintaOrden() {
+  const c = cambios();
+  $('#pasillos ol').replaceChildren(...borrador.map(x => {
+    const n = nombreDe(x, c);
+    return el('li', {}, el('button', { type: 'button', className: 'nombre', ariaLabel: `Cambiar ${n}`, onclick: () => fichaPasillo(x) }, el('span', {}, n), el('i', { innerHTML: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>' })), asa(n));
   }));
-  if (foco) { const li = $('#pasillos ol').children[foco[0]], b = li.children[foco[1] < 0 ? 1 : 2]; (b.disabled ? li.children[foco[1] < 0 ? 2 : 1] : b).focus(); }
 }
+/* Crear, renombrar, dividir y juntar pasillos */
+const ficha = $('#ficha');
+function fichaPasillo(x) {
+  const c = cambios(), otros = borrador.filter(y => y !== x);
+  ficha.querySelector('h2').textContent = x ? nombreDe(x, c) : 'Pasillo nuevo';
+  $('#pNombre').value = x ? nombreDe(x, c) : ''; $('#pProductos').value = '';
+  $('#pDetras').replaceChildren(el('option', { value: '', textContent: 'El primero' }), ...otros.map(y => el('option', { value: y, textContent: nombreDe(y, c) })));
+  const tras0 = $('#pDetras').value = x ? borrador[borrador.indexOf(x) - 1] || '' : borrador.filter(y => y !== 'otros').at(-1) || '';
+  $('#pJunta').parentElement.hidden = !x || x === 'otros';
+  $('#pJunta').replaceChildren(el('option', { value: '', textContent: 'No juntar' }), ...otros.filter(y => y !== 'otros').map(y => el('option', { value: y, textContent: nombreDe(y, c) })));
+  ficha.querySelector('form').onsubmit = () => {
+    const nombre = $('#pNombre').value.trim().slice(0, 40), junta = $('#pJunta').value, detras = $('#pDetras').value;
+    const n = cambios(), antes = s.uno('ajuste', 'pasillos'); let id = x;
+    if (!nombre) return;
+    if (id && junta) {
+      n.junto = { ...n.junto, [id]: junta };
+      s.pon('ajuste', 'pasillos', n);
+      avisa(`${nombreDe(id, c)}, junto con ${nombreDe(junta, c)}`, () => { s.pon('ajuste', 'pasillos', antes || {}, !antes); refresca(); });
+    } else {
+      if (!id) { // si ya existió y se juntó con otro, se recupera ese
+        id = Object.keys(n.junto).find(y => claveTexto(nombreDe(y, n)) === claveTexto(nombre));
+        if (id) { n.junto = { ...n.junto }; delete n.junto[id]; }
+        else { if (n.nuevos.length >= 30) { avisa('No caben más pasillos nuevos'); return; } id = 'p' + nuevoId().slice(0, 8); n.nuevos = [...n.nuevos, id]; }
+      }
+      if (nombre !== nombreDe(id, n)) n.nombres = { ...n.nombres, [id]: nombre };
+      if (JSON.stringify(n) !== JSON.stringify(cambios())) s.pon('ajuste', 'pasillos', n);
+      if (!x || detras !== tras0) { const o = orden().filter(y => y !== id); o.splice(detras ? o.indexOf(detras) + 1 : 0, 0, id); s.pon('ajuste', 'orden', { orden: o }); }
+      for (const p of productos($('#pProductos').value)) {
+        const k = claveTexto(p.nombre).slice(0, 120); if (!k) continue;
+        s.pon('seccion', k, { seccion: id });
+        for (const { id: i, ...d } of items()) if (claveTexto(d.nombre) === k) s.pon('item', i, { ...d, seccion: id });
+      }
+    }
+    refresca();
+  };
+  ficha.showModal();
+}
+const refresca = () => { if ($('#pasillos').open) { borrador = orden(); pintaOrden(); } };
+$('#nuevoPasillo').onclick = () => fichaPasillo(null);
 const abreOrden = () => { borrador = orden(); pintaOrden(); $('#pasillos').showModal(); };
 $('#abrePasillos').onclick = $('#ordena').onclick = abreOrden;
 $('#ordenListo').onclick = () => $('#pasillos').close();
+$('#pasillos').onclose = () => { if ($('#aviso').parentElement === $('#pasillos')) document.body.append($('#aviso')); };
 
 /* ---------- código de barras ---------- */
 const camara = $('#camara'), video = $('#camara video'), lee = $('#lee');
