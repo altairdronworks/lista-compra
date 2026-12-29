@@ -6,8 +6,15 @@ await p.goto('file:///mnt/project-files/app-compra/maqueta/index.html'); await p
 await p.click('#micro'); await p.waitForTimeout(1500); await f('2'); await p.waitForTimeout(2500); await f('3'); console.log('dictado', await n());
 await p.click('#escanea'); await p.waitForTimeout(1000); await f('4'); await p.waitForSelector('#elige[open]', { timeout: 9000 }); await p.waitForTimeout(300); await f('5'); console.log('escáner', await n());
 await p.click('#elige .opciones button'); await p.click('#cierraCamara'); console.log('elegido', await n());
-await p.click('#abrePasillos'); await p.waitForTimeout(200); await f('6'); await p.click('#pasillos .cierra');
+await p.click('#abrePasillos'); await p.waitForTimeout(200); await f('6'); await p.click('#ordenListo');
 await p.click('#verPase'); await p.waitForTimeout(200); await f('7'); await p.click('#entra .fuerte'); await p.waitForTimeout(200);
 await p.click('.prod'); await p.waitForTimeout(200); await f('8'); await p.click('#edita .cierra');
 while (await n()) await p.click('.quita'); await p.waitForTimeout(1500); await f('9');
-console.log('errores', er); await b.close();
+console.log('errores', er); 
+// guardar el orden: con base de datos de mentira, al recargar, y sin base de datos
+const c2 = await b.newContext({ ...devices['Pixel 7'] }), q = await c2.newPage(); await c2.exposeFunction('guarda', d => { globalThis.g = d; }); await c2.exposeFunction('carga', () => globalThis.g || null);
+await c2.addInitScript(() => { window.claude = { use: async () => ({ doc: () => ({ set: d => window.guarda(d), get: async () => { const d = await window.carga(); return { exists: !!d, data: () => d }; } }) }) }; });
+const u = 'file:///mnt/project-files/app-compra/maqueta/index.html'; await q.goto(u); await q.click('#abrePasillos'); await q.click('[aria-label="Bajar Fruta y verdura"]'); await q.click('#ordenListo'); await q.waitForFunction(() => /ya puede leerlo/.test(document.querySelector('#maq').textContent));
+console.log('guardado', globalThis.g.nombres.length, globalThis.g.nombres.slice(0, 2)); await q.reload(); await q.waitForFunction(() => /que guardaste/.test(document.querySelector('#maq').textContent)); console.log('al volver', await q.$eval('section h2', e => e.textContent));
+const c3 = await b.newContext({ ...devices['Pixel 7'] }), z = await c3.newPage(); await z.goto(u); await z.click('#abrePasillos'); await z.click('[aria-label="Bajar Fruta y verdura"]'); await z.click('#ordenListo'); console.log('sin base', await z.waitForSelector('#copia') && await z.textContent('#maq'));
+await b.close();

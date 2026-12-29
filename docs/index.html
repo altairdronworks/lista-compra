@@ -24,7 +24,7 @@
   <button id="abrePasillos" class="plano">Pasillos</button>
   <button id="invita" class="plano" aria-label="Invitar"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 7v6M16 10h6"/></svg></button>
 </header>
-  <p id="provisional" hidden>Orden de pasillos provisional. <button id="ordena">Cambiarlo</button></p>
+  <p id="provisional" hidden>Orden provisional: arrastra cada pasillo por los puntos, o <button id="ordena">ordénalos todos</button></p>
   <div id="lista"></div>
   <div id="vacia" hidden><h2>No falta nada</h2><p>Pulsa el micrófono y di, por ejemplo: «leche, huevos y dos kilos de patatas».</p></div>
 </main>
@@ -53,8 +53,8 @@
   <button class="cierra">Cancelar</button>
 </dialog>
 <dialog id="pasillos" class="hoja">
-  <h2>Orden de los pasillos</h2><p>De la entrada a las cajas. Lo que cambies vale para los dos móviles.</p>
-  <ol></ol><button class="fuerte" id="guardaOrden">Guardar orden</button><button class="cierra">Cancelar</button>
+  <h2>Orden de los pasillos</h2><p>De la entrada a las cajas. Arrástralos por los puntos. Se guarda solo y vale para los dos móviles.</p>
+  <ol></ol><button class="fuerte" id="ordenListo">Listo</button>
 </dialog>
 <dialog id="entra" class="hoja">
   <h2></h2><p></p>

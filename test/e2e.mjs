@@ -46,8 +46,20 @@ try {
   A.p.__off = {}; await A.p.reload(); await A.p.waitForSelector('#lista li'); await A.p.click('#escanea'); await A.p.waitForSelector('#elige[open]'); await A.p.screenshot({ path: fin + '/elige.png' });
   await A.p.click('.opciones button:has-text("Papel")'); await espera(async () => !(await lista(I.p)).flat().includes('Papel higiénico'), 'código desconocido: pregunta y quita'); await A.p.click('#cierraCamara');
   // orden de pasillos
-  await I.p.click('#abrePasillos'); await I.p.click('[aria-label="Bajar Fruta y verdura"]'); await I.p.click('#guardaOrden');
+  await I.p.click('#abrePasillos'); await I.p.click('[aria-label="Bajar Fruta y verdura"]'); await I.p.click('#ordenListo');
   await espera(async () => (await lista(A.p))[0]?.[0] === 'Panadería y bollería', 'el orden de pasillos se comparte'); assert(await A.p.$eval('#provisional', e => e.hidden));
+  // arrastrar un pasillo entero con el dedo (toques de verdad por CDP)
+  { const cdp = await A.c.newCDPSession(A.p), toca = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const arrastra = async (sel, alto) => { const q = await A.p.locator(sel).boundingBox(); let x = q.x + q.width / 2, y = q.y + q.height / 2; await toca('touchStart', x, y); for (let i = 0; i < 12; i++) { y += (alto - y) / (12 - i); await toca('touchMove', x, y); await A.p.waitForTimeout(16); } await A.p.waitForTimeout(80); await A.p.screenshot({ path: fin + '/arrastre.png' }); await toca('touchEnd'); };
+    const cab = async () => (await lista(A.p)).map(x => x[0]), antes = await cab(); await A.p.$eval('main', m => { m.scrollTop = 0; });
+    await arrastra('#lista section:first-child .asa', (await A.p.locator('#barra').boundingBox()).y - 5);
+    await espera(async () => { const l = await cab(); return l.length === antes.length && l.at(-1) === antes[0] && l.slice(0, -1).join() === antes.slice(1).join(); }, 'arrastrar un pasillo lo lleva entero al final');
+    await espera(async () => (await lista(I.p)).at(-1)[0] === antes[0], 'el arrastre llega al otro móvil');
+    await A.p.click('#aviso button'); await espera(async () => (await cab()).join() === antes.join(), 'deshacer el arrastre');
+    await A.p.$eval('main', m => { m.scrollTop = 0; }); const q = await A.p.locator('.prod').nth(1).boundingBox(); await toca('touchStart', q.x + 40, q.y + 20); for (let i = 1; i < 12; i++) await toca('touchMove', q.x + 40, q.y + 20 - i * 12); await toca('touchEnd'); await A.p.waitForTimeout(300);
+    assert.equal((await cab()).join(), antes.join()); ok('deslizar sobre un producto no mueve pasillos');
+    await A.p.click('#abrePasillos'); const n0 = await A.p.$eval('#pasillos li:first-child span', e => e.textContent); await arrastra('#pasillos li:first-child .asa', (await A.p.locator('#pasillos li').nth(3).boundingBox()).y + 40);
+    assert.equal(await A.p.$eval('#pasillos li:nth-child(4) span', e => e.textContent), n0); ok('arrastrar en la ventana de pasillos'); await A.p.click('#ordenListo'); }
   // mover de pasillo y aprender
   await A.p.click('.prod:has-text("Huevos")'); await A.p.selectOption('#eSeccion', 'quesos'); await A.p.click('#edita .fuerte'); await espera(async () => (await lista(I.p)).some(x => x[0] === 'Quesos' && x[1].startsWith('Huevos')), 'mover de pasillo');
   // sin cobertura

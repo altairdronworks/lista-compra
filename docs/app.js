@@ -1,6 +1,7 @@
 import { SECCIONES, NOMBRE } from './datos.js';
 import { productos, seccionDe, candidatos, clave as claveTexto } from './texto.js';
 import { Sinc, llama } from './sinc.js';
+import { arrastrable, asa } from './arrastra.js';
 
 const $ = s => document.querySelector(s);
 const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e; };
@@ -31,11 +32,16 @@ function fila(it) {
   f.quita.setAttribute('aria-label', 'Quitar ' + it.nombre);
   return f.li;
 }
+let moviendo = false, visibles = [];
 function pinta() {
+  if (moviendo) return; // al soltar se repinta
   const l = items(), porS = {};
   for (const it of l) (porS[NOMBRE[it.seccion] ? it.seccion : 'otros'] ??= []).push(it);
   $('#lista').replaceChildren(...orden().filter(x => porS[x]).map(x => el('section', {},
-    el('h2', {}, NOMBRE[x]), el('ul', {}, ...porS[x].sort((a, b) => a.t - b.t).map(fila)))));
+    el('div', { className: 'cab' }, el('h2', {}, NOMBRE[x]), asa(NOMBRE[x])),
+    el('p', { className: 'resumen', textContent: porS[x].sort((a, b) => a.t - b.t).map(i => i.nombre).join(', ') }),
+    el('ul', {}, ...porS[x].map(fila)))));
+  visibles = orden().filter(x => porS[x]);
   for (const id of filas.keys()) if (!l.some(i => i.id === id)) filas.delete(id);
   $('#vacia').hidden = l.length > 0;
   $('#provisional').hidden = !!s.uno('ajuste', 'orden');
@@ -124,18 +130,32 @@ function editar(id) {
   };
   $('#edita').showModal();
 }
+// En la lista solo se ven los pasillos con productos: el movido se pega a su nuevo vecino.
+arrastrable($('#lista'), $('main'), {
+  empieza() { moviendo = true; $('#lista').classList.add('plegada'); },
+  acaba(de, a) {
+    moviendo = false; $('#lista').classList.remove('plegada');
+    if (de === a) { pinta(); return; }
+    const x = visibles[de], vecino = visibles[a], antes = s.uno('ajuste', 'orden'), o = orden().filter(y => y !== x);
+    o.splice(o.indexOf(vecino) + (a > de ? 1 : 0), 0, x);
+    s.pon('ajuste', 'orden', { orden: o });
+    avisa(`${NOMBRE[x]}, movido`, () => s.pon('ajuste', 'orden', antes || {}, !antes));
+  },
+});
 let borrador;
+const guardaOrden = () => s.pon('ajuste', 'orden', { orden: [...borrador] }); // a cada cambio: cerrar sin querer no pierde nada
+arrastrable($('#pasillos ol'), $('#pasillos'), { acaba(de, a) { if (de !== a) { borrador.splice(a, 0, ...borrador.splice(de, 1)); guardaOrden(); } pintaOrden(); } });
 function pintaOrden(foco) {
   $('#pasillos ol').replaceChildren(...borrador.map((x, i) => {
     const m = (d, t, p) => el('button', { type: 'button', disabled: i + d < 0 || i + d >= borrador.length, ariaLabel: `${t} ${NOMBRE[x]}`, innerHTML: `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
-      onclick: () => { borrador.splice(i, 1); borrador.splice(i + d, 0, x); pintaOrden([i + d, d]); } });
-    return el('li', {}, el('span', {}, NOMBRE[x]), m(-1, 'Subir', 'M6 15l6-6 6 6'), m(1, 'Bajar', 'M6 9l6 6 6-6'));
+      onclick: () => { borrador.splice(i, 1); borrador.splice(i + d, 0, x); guardaOrden(); pintaOrden([i + d, d]); } });
+    return el('li', {}, el('span', {}, NOMBRE[x]), m(-1, 'Subir', 'M6 15l6-6 6 6'), m(1, 'Bajar', 'M6 9l6 6 6-6'), asa(NOMBRE[x]));
   }));
   if (foco) { const li = $('#pasillos ol').children[foco[0]], b = li.children[foco[1] < 0 ? 1 : 2]; (b.disabled ? li.children[foco[1] < 0 ? 2 : 1] : b).focus(); }
 }
 const abreOrden = () => { borrador = orden(); pintaOrden(); $('#pasillos').showModal(); };
 $('#abrePasillos').onclick = $('#ordena').onclick = abreOrden;
-$('#guardaOrden').onclick = () => { s.pon('ajuste', 'orden', { orden: borrador }); $('#pasillos').close(); avisa('Orden guardado en los dos móviles'); };
+$('#ordenListo').onclick = () => $('#pasillos').close();
 
 /* ---------- código de barras ---------- */
 const camara = $('#camara'), video = $('#camara video'), lee = $('#lee');
