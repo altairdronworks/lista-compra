@@ -81,6 +81,22 @@ try {
     await p.screenshot({ path: fin + '/pasillos.png' }); await p.click('[aria-label="Cambiar Tomates"]'); await p.waitForTimeout(200); await p.screenshot({ path: fin + '/ficha.png' }); await p.click('#ficha .cierra'); await p.click('#ordenListo'); }
   // mover de pasillo y aprender
   await A.p.click('.prod:has-text("Huevos")'); await A.p.selectOption('#eSeccion', 'quesos'); await A.p.click('#edita .fuerte'); await espera(async () => (await lista(I.p)).some(x => x[0] === 'Quesos' && x[1].startsWith('Huevos')), 'mover de pasillo');
+  // tique: en PDF y en foto
+  { const p = A.p, l = fs.readFileSync(new URL('tique.txt', import.meta.url), 'utf8').split('\n'), h = await (await b.newContext({ viewport: { width: 760, height: 1700 }, deviceScaleFactor: 2 })).newPage();
+    const fila = x => { const m = x.match(/^(.*?)\s+(?:(\d+,\d\d(?: €\/kg)?)\s+)?(\d+,\d\d)$/); return m && !/IVA|%/.test(x) ? `<div><i>${m[1]}</i><i>${m[2] || ''}</i><i>${m[3]}</i></div>` : `<div><i>${x}</i></div>`; };
+    const pinta = q => h.setContent(`<style>body{font:15px/22px monospace;margin:0}main{width:460px;padding:20px 30px}div{display:grid;grid-template-columns:250px 110px 80px}i{font-style:normal;white-space:nowrap}i+i{text-align:right}</style><main>${q.map(fila).join('')}</main>`);
+    await pinta(l); fs.writeFileSync(fin + '/tique.pdf', await h.pdf());
+    const corta = l.slice(4, 5).concat(l.slice(6, 30), ['TOTAL (€) 65,15']); await pinta(corta); await h.addStyleTag({ content: 'body{background:#8a8a86}main{background:linear-gradient(100deg,#fff,#cfcfca);transform:rotate(1.5deg);margin:60px 100px}' });
+    fs.writeFileSync(fin + '/tique.jpg', await h.screenshot({ type: 'jpeg', quality: 80 }));
+    for (const x of ['tomates', 'manzanas', 'brócoli', 'leche', 'leche desnatada']) { await p.fill('#texto', x); await p.press('#texto', 'Enter'); }
+    await p.click('#abreTique'); await p.waitForTimeout(250); await p.screenshot({ path: fin + '/tique1.png' }); await p.setInputFiles('#tArchivo', fin + '/tique.pdf'); await p.waitForSelector('#tForma:not([hidden])');
+    assert.match(await p.textContent('#tTexto'), /^50 líneas\. Suman 146,88 €, igual/); assert.equal(await p.inputValue('#tFecha'), '2024-06-26'); await p.screenshot({ path: fin + '/tique2.png' }); await p.click('#tForma .fuerte');
+    const precio = (q, n) => q.locator(`.prod:has(b:text-is("${n}")) small`).textContent({ timeout: 5000 });
+    assert.equal(await precio(p, 'Tomates'), '1,99 €/kg el 26 jun 2024'); await espera(async () => await precio(I.p, 'Leche') === '8,82 € el 26 jun 2024', 'tique en PDF: los precios salen en los dos móviles'); assert.equal(await precio(p, 'Leche desnatada'), '');
+    await p.screenshot({ path: fin + '/precios.png' });
+    await p.click('.prod:has(b:text-is("Leche desnatada"))'); await p.selectOption('#ePrecio', 'patata 3 kg'); await p.waitForTimeout(200); await p.screenshot({ path: fin + '/precio.png' }); await p.click('#edita .fuerte'); await espera(async () => /^4,90/.test(await precio(I.p, 'Leche desnatada')), 'corregir un emparejamiento y que se recuerde');
+    await p.click('#abreTique'); await p.setInputFiles('#tFoto', fin + '/tique.jpg'); await p.waitForSelector('#tForma:not([hidden])', { timeout: 60000 }); console.log('   ' + await p.textContent('#tTexto')); await p.screenshot({ path: fin + '/tique3.png' });
+    assert.match(await p.textContent('#tTexto'), /^23 líneas\. Suman 65,15 €, igual/); ok('tique en foto: lee todo y cuadra'); await p.click('#tique > .cierra'); }
   // sin cobertura
   await A.p.waitForFunction(() => navigator.serviceWorker.controller); await A.c.setOffline(true);
   await A.p.reload(); await A.p.fill('#texto', 'galletas'); await A.p.press('#texto', 'Enter'); await A.p.click('[aria-label="Quitar Pan de molde"]');
@@ -95,5 +111,5 @@ try {
   assert.equal((await db.query('select public.compra_entra($1) r', ['pan con tomate'])).rows[0].r.motivo, 'espera'); ok('tras 10 fallos se bloquea una hora');
   const x = await b.newPage(); await x.goto(url); await x.waitForSelector('#entra[open]'); ok('sin contraseña no se entra');
   const ancho = await I.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth); assert(ancho);
-  const e = [...A.errores, ...I.errores].filter(t => !/ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(t)); assert.deepEqual(e, []); ok('sin errores de consola');
+  const e = [...A.errores, ...I.errores].filter(t => !/ERR_INTERNET_DISCONNECTED|Failed to fetch|Estimating resolution/.test(t)); assert.deepEqual(e, []); ok('sin errores de consola');
 } catch (e) { console.log('estado', await b.contexts()[0].pages()[0].evaluate(() => [document.querySelector('#estado').textContent, navigator.onLine, document.visibilityState, localStorage.getItem('compra:datos')?.slice(-600)])); throw e; } finally { await b.close(); srv.close(); }

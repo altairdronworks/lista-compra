@@ -1,5 +1,6 @@
 // Entiende las líneas de un tique de Mercadona y busca el precio de cada producto de la lista.
 import { limpio, raices, clave, nucleo, seccionDe, conocida, ENLACE } from './texto.js';
+import { CAT } from './catala.js';
 
 const n2 = t => +t.replace(/\s/g, '').replace(',', '.');
 const P = '\\d{1,4}\\s?[.,]\\s?\\d{2}(?!\\d)';
@@ -42,17 +43,24 @@ const cent = x => Math.round(x * 100) / 100;
 // Lo leído de una foto, ya repartido en columnas. Las cuentas del propio tique (kilos × precio) corrigen cifras mal leídas.
 export function leeFoto({ lineas, totales = [], fecha }) {
   const productos = []; let espera = null;
-  for (const l of lineas) {
+  for (const l0 of lineas) {
+    const l = { ...l0 };
+    if (l.n) { // el número de unidades a veces se queda pegado al nombre, o una arruga parece una letra
+      const q = l.n.match(/^(\d)(?:[\s.,;:»]+|(?=\p{L}))/u); if (q) { l.n = l.n.slice(q[0].length); if (l.uds === 1 && +q[1]) l.uds = +q[1]; }
+      for (let m; (m = l.n.match(/^1(?:[\s.,;:»]+|(?=\p{L}))/u));) l.n = l.n.slice(m[0].length);
+      l.n = corrige(nombreLimpio(l.n.replace(/^\p{L}\s+(?=\p{L}{2})/u, '')));
+    }
     if (!l.imp && !l.kg) { espera = l.n && /\p{L}{2}/u.test(l.n) ? l.n : null; continue; }
-    const m = l.imp, todas = m ? [m.v, ...m.otras] : [];
+    const m = l.imp, todas = m ? [...new Set([m.v, ...m.otras, ...(m.v >= 10 ? [cent(m.v % 10 >= 1 ? m.v % 10 : m.v % 1)] : [])])] : []; // una arruga delante parece un 1
     if (l.kg) {
       const esp = l.p ? cent(l.kg * l.p) : null, v = todas.find(x => esp !== null && Math.abs(x - esp) < .016), imp = v ?? m?.v ?? esp;
       if (espera && imp) productos.push({ n: nombreLimpio(espera), uds: 1, kg: l.kg, p: v !== undefined ? l.p : cent(imp / l.kg), u: 'kg', imp, otras: todas.filter(x => x !== imp), duda: v === undefined });
       espera = null; continue;
     }
     espera = null; if (!/\p{L}{2}/u.test(l.n)) continue;
-    let imp = m.v, uds = l.uds, p = imp, duda = !m.seguro;
-    if (l.p) { // con precio por unidad, importe ÷ precio da las unidades
+    let imp = m.v, uds = l.uds, p = imp, duda = !m.seguro || m.v >= 10;
+    const casi = l.p && uds > 1 && todas.find(x => Math.abs(cent(x / uds) * uds - x) < .001 && Math.abs(x / uds - l.p) < .11);
+    if (casi) { imp = casi; p = cent(casi / uds); duda = false; } else if (l.p) { // con precio por unidad, importe ÷ precio da las unidades
       const v = todas.find(x => Math.abs(x / l.p - Math.round(x / l.p)) < .001 && Math.round(x / l.p) > 1);
       if (v !== undefined) { imp = v; p = l.p; uds = Math.round(v / l.p); duda = false; } else if (uds > 1) { p = cent(imp / uds); duda = Math.abs(p * uds - imp) > .001; }
     } else if (uds > 1) { p = cent(imp / uds); duda = true; if (Math.abs(p * uds - imp) > .001) { p = imp; uds = 1; } }
@@ -65,24 +73,30 @@ const cerca = (a, b) => { const x = idTique(a), y = idTique(b), n = Math.max(x.l
 // Un tique largo sale en varias fotos: lo que se repite al final de una y al principio de la otra cuenta una vez.
 export function junta(partes) {
   const ig = (x, y) => (Math.abs(x.imp - y.imp) < .001 ? .6 : 0) + cerca(x.n, y.n) * .6, totales = partes.flatMap(p => p.totales || []);
-  const r = { fecha: '', total: null, productos: [] };
-  for (const p of partes) {
+  const r = { fecha: '', total: null, productos: [] }, sitio = p => (p.fecha ? 0 : 1) + (p.totales?.length ? 2 : 0); // la de la fecha va primero y la del total, la última
+  for (const p of partes.some(p => p.totales) ? [...partes].sort((a, b) => sitio(a) - sitio(b)) : partes) {
     r.fecha ||= p.fecha; r.total ??= p.total;
-    let mejor = { n: 0, q: 0 };
-    for (let n = 1; n <= Math.min(r.productos.length, p.productos.length); n++) {
-      const q = r.productos.slice(-n).reduce((s, x, i) => s + ig(x, p.productos[i]), 0) / n;
-      if (q >= .7 && q * Math.sqrt(n) > mejor.q * Math.sqrt(mejor.n)) mejor = { n, q };
+    // Se casan las dos listas en orden, dejando huecos: una foto puede haberse saltado un renglón.
+    const A = r.productos, B = p.productos, V = Array.from({ length: A.length + 1 }, () => new Float64Array(B.length + 1)), pares = [];
+    for (let i = 1; i <= A.length; i++) for (let j = 1; j <= B.length; j++) V[i][j] = Math.max(V[i - 1][j], V[i][j - 1], V[i - 1][j - 1] + ig(A[i - 1], B[j - 1]) - .5);
+    for (let i = A.length, j = B.length; i && j;) { if (V[i][j] === V[i - 1][j]) i--; else if (V[i][j] === V[i][j - 1]) j--; else pares.unshift([--i, --j]); }
+    if (!A.length || !pares.length || pares.length < Math.min(3, A.length - pares[0][0], B.length)) { A.push(...B); continue; }
+    for (const [i, j] of pares) {
+      const v = A[i], x = B[j], b = v.duda && !x.duda ? x : v, otras = [...new Set([v.imp, x.imp, ...(v.otras || []), ...(x.otras || [])])];
+      A[i] = { ...b, n: v.n, otras: otras.filter(o => o !== b.imp), duda: b.duda || Math.abs(v.imp - x.imp) > .001 };
     }
-    const base = r.productos.length - mejor.n;
-    p.productos.forEach((x, i) => {
-      if (i >= mejor.n) { r.productos.push(x); return; }
-      const v = r.productos[base + i], otras = [...new Set([v.imp, x.imp, ...(v.otras || []), ...(x.otras || [])])];
-      const b = v.duda && !x.duda ? x : v; r.productos[base + i] = { ...b, n: v.n, otras: otras.filter(o => o !== b.imp), duda: b.duda || Math.abs(v.imp - x.imp) > .001 };
-    });
+    A.push(...B.slice(pares.at(-1)[1] + 1));
   }
   let s = suma(r.productos);
-  if (totales.length && !totales.some(t => igual(t, s))) { // una cifra con dos lecturas: vale la que hace cuadrar el total
-    cambia: for (const x of r.productos) for (const o of x.otras || []) if (totales.some(t => igual(t, s - x.imp + o))) { x.p = x.u === 'kg' ? cent(o / x.kg) : cent(o / x.uds); x.imp = o; s = suma(r.productos); break cambia; }
+  // Cifras con más de una lectura: vale la combinación, de dos cambios como mucho, que hace cuadrar el total.
+  if (totales.length && !totales.some(t => igual(t, s))) {
+    const op = r.productos.flatMap(x => (x.otras || []).map(o => ({ x, o }))).slice(0, 40), busca = (i, s, n) => {
+      if (totales.some(t => igual(t, s))) return [];
+      if (!n) return null;
+      for (let k = i; k < op.length; k++) { const v = busca(k + 1, s - op[k].x.imp + op[k].o, n - 1); if (v) return [op[k], ...v]; }
+      return null;
+    };
+    for (let n = 1; n < 3; n++) { const v = busca(0, s, n); if (v && new Set(v.map(c => c.x)).size === v.length) { for (const { x, o } of v) { x.p = x.u === 'kg' ? cent(o / x.kg) : cent(o / x.uds); x.imp = o; x.duda = x.repasa = n > 1; } s = suma(r.productos); break; } }
   }
   r.total ??= totales.find(t => igual(t, s)) ?? totales.find((t, i) => totales.indexOf(t) !== i) ?? totales[0] ?? null;
   return { ...r, suma: s };
@@ -106,10 +120,26 @@ export function yaConocido(n, nombres) {
 }
 
 const MARCA = new Set(['hacendado', 'deliplus', 'bosque', 'verde'].map(x => clave(x)));
+const trozos = n => limpio(n).replace(/\.(?=\p{L})/gu, '. ').replace(/c\//g, 'con ').replace(/s\//g, 'sin ').replace(/[^a-z0-9ñ.%'\s-]/g, ' ').replace(/(\d)([a-z])/g, '$1 $2').split(/\s+/).map(x => x.replace(/^['-]+|['-]+$/g, '')).filter(Boolean);
+// Pasa «LLET FRESCA SENCERA» a «leche fresca entera». Lo que no conoce lo deja igual.
+export function traduce(n) {
+  const p = trozos(n), f = [];
+  for (let i = 0; i < p.length;) {
+    let k = Math.min(3, p.length - i), v; for (; k; k--) if ((v = CAT.get(p.slice(i, i + k).join(' ').replace(/\.$/, '')))) break;
+    f.push(v || p[i]); i += k || 1;
+  }
+  return f.join(' ');
+}
+const VOC = [...CAT.keys()].filter(x => x.length >= 5 && !/[ .']/.test(x));
+// Una letra mal leída en una foto: «LLETXIU» es «LLEIXIU».
+const corrige = n => n.replace(/\bOLT\b/, 'OLI').replace(/\bSOTA\b/, 'SOIA').replace(/GIRA-?[S5][O0][L1]/, 'GIRA-SOL').split(' ').map(w => {
+  const x = limpio(w); if (x.length < 5 || /[^a-zñ-]/.test(x) || CAT.has(x) || conocida(clave(x))) return w;
+  const c = VOC.filter(v => Math.abs(v.length - x.length) < 2 && distancia(v, x) === 1); return c.length === 1 ? c[0].toUpperCase() : w;
+}).join(' ');
 const partes = new Map();
 const parte = n => {
   let x = partes.get(n);
-  if (!x) partes.set(n, x = { r: raices(n.replace(/\.(?=\p{L})/gu, '. ').replace(/(\p{L})\/(?=\p{L})/gu, '$1 ')), s: seccionDe(n) });
+  if (!x) { const t = traduce(n); partes.set(n, x = { r: raices(t), s: seccionDe(t) }); }
   return x;
 };
 // El tique abrevia: «MANZ.» es manzana y «YOG» es yogur. «PAN» no es panceta, porque pan ya es una palabra.

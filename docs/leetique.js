@@ -90,19 +90,28 @@ export async function lineasFoto(t, c, ver) {
   const y0 = Math.max(0, Math.min(...col.map(w => w.y)) - h * 5), y1 = Math.min(c.height, Math.max(...col.map(w => w.y)) + h * 3);
   const bordes = textos.map(rel).sort((a, b) => a - b), medio = (y0 + y1) / 2;
   const x0 = izq.n >= 5 ? Math.min((izq.a * y0 + izq.b) - (r.a * y0 + r.b), (izq.a * medio + izq.b) - (r.a * medio + r.b), (izq.a * y1 + izq.b) - (r.a * y1 + r.b)) - h : bordes[Math.floor(bordes.length * .03)] - h * 2;
-  const M = 20, cw = ancho / 4, tn = tira(c, r, x0, -ancho * 1.25, y0, y1, M), ti = tira(c, r, -ancho * 1.3, h * .7, y0, y1, M);
-  // Los importes se leen tres veces, a distinto tamaño y grosor, y gana la lectura más repetida.
-  const importes = junta3(await Promise.all([[1, 0], [1.6, 0], [1.3, 1]].map(async ([e, f]) => (await lee(t, escala(ti, e, f), '6', true)).map(l => ({ d: l.map(w => w.s).join('').replace(/\D/g, ''), y: mediana(l.map(w => w.y)) / e })))), h);
+  const M = 20, cw = ancho / 4, tn = tira(c, r, x0, -ancho * 1.25, y0, y1, M), ti = tira(c, r, -ancho * 1.3, h * .45, y0, y1, M);
+  // Los importes se leen cuatro veces, a distinto tamaño y grosor, y gana la lectura más repetida.
+  const importes = junta3(await Promise.all([[1, 0], [1.6, 0], [1.3, 1], [2, 0]].map(async ([e, f]) => (await lee(t, escala(ti, e, f), '6', true)).map(l => ({ d: cifras(l.map(w => w.s).join('')), y: mediana(l.map(w => w.y)) / e })))), h);
   const uno = await lee(t, tn, '6'), dos = await lee(t, endereza(uno, tn, cw), '6'), q = M + h;
-  const nombres = (dos.length >= uno.length * .9 ? dos : uno).map(l => linea(l, q, cw));
+  const pieDe = l => /t[o0]ta[l1]|tar[gj]eta|bancar|imp[o0]s|imp[o0]n/i.test(l.map(w => w.s).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '')), buenas = dos.length >= uno.length * .9 ? dos : uno, corte = buenas.findIndex((l, i) => i > 2 && pieDe(l));
+  const cab = buenas.findIndex((l, i) => i < 8 && /descri|p\W{0,2}\s?un[il1]t|import/i.test(l.map(w => w.s).join(' ')));
+  const nombres = buenas.slice(cab + 1, corte < 0 ? undefined : corte).map(l => linea(l, q, cw));
   ver?.({ tn, ti, nombres, importes, h, ancho, r, x0 });
-  const fecha = palabras.map(w => w.s).find(x => /\d{2}[/.-]\d{2}[/.-]20\d{2}/.test(x)), ult = importes.at(-1)?.y || 0;
+  const F = /\d{2}[/.-]\d{2}[/.-]20\d{2}/; let fecha = palabras.map(w => w.s).find(x => F.test(x)); const ult = importes.at(-1)?.y || 0;
+  if (!fecha && y0 > h * 3) { // la cabecera se lee aparte, con más de un modo
+    const cab = tira(c, r, x0 - h, h, Math.max(0, y0 - h * 12), y0 - h * 2.6, M);
+    for (const k of [0, .07, .14, -.07]) { const l = await lee(t, k ? inclina(cab, () => k) : cab, k ? '6' : '11'), s = l.map(l => l.map(w => w.s).join(' ')).join(' '); ver?.({ cab: s }); if ((fecha = s.match(/\d{2}\s?[/.-]\s?\d{2}\s?[/.-]\s?20\d{2}/)?.[0].replace(/\s/g, ''))) break; }
+  }
   // Debajo del último producto está el total, en letra el doble de alta.
   const yp = y0 - M + ult + h * .9, pie = yp < c.height - h * 2 ? tira(c, r, x0, h, yp, Math.min(c.height, yp + h * 9), M) : null, chafa = pie && Object.assign(document.createElement('canvas'), { width: pie.width, height: pie.height >> 1 });
   if (chafa) { chafa.getContext('2d').imageSmoothingQuality = 'high'; chafa.getContext('2d').drawImage(pie, 0, 0, chafa.width, chafa.height); }
-  const totales = chafa ? (await lee(t, chafa, '6')).flatMap(l => l.map(w => w.s).join(' ').match(/\d{1,4}\s?[.,]\s?\d{2}(?!\d)/g) || []).map(num) : [];
+  const totales = [];
+  for (const k of chafa ? [chafa, pie] : []) for (const l of await lee(t, k, '6')) totales.push(...(l.map(w => w.s).join(' ').match(/\d{1,4}\s?[.,]\s?\d{2}(?!\d)/g) || []).map(num));
+  const lineas = une(nombres, importes, h), usado = importes.reduce((u, m, i) => lineas.some(l => l.imp === m) ? i : u, -1);
+  if (corte > 0) totales.push(...importes.slice(usado + 1).map(m => m.v)); // el total, si va en letra normal, sale en la columna de importes
   ver?.({ totales, fecha });
-  return { fecha, totales, lineas: une(nombres, importes, h) };
+  return { fecha, totales, lineas };
 }
 const num = t => +t.replace(/\s/g, '').replace(',', '.');
 function escala(c, e, grueso) {
@@ -112,6 +121,7 @@ function escala(c, e, grueso) {
   if (grueso) { g.globalCompositeOperation = 'darken'; g.drawImage(c, 1, 0, t.width, t.height); }
   return t;
 }
+const cifras = s => { const m = s.match(/(\d{1,3}),(\d{2})/); return m ? m[1] + m[2] : s.replace(/\D/g, ''); };
 function junta3(lecturas, h) {
   const grupos = [];
   for (const [k, l] of lecturas.entries()) for (const x of l) {
@@ -119,20 +129,23 @@ function junta3(lecturas, h) {
     const g = grupos.find(g => Math.abs(g.y - x.y) < h * .55 && !g.k.includes(k));
     if (g) { g.d.push(x.d); g.k.push(k); } else grupos.push({ y: x.y, d: [x.d], k: [k] });
   }
-  return grupos.sort((a, b) => a.y - b.y).filter(g => g.d.length > 1 || lecturas.length < 3).map(g => {
+  return grupos.sort((a, b) => a.y - b.y).map(g => {
     const n = {}; for (const d of g.d) n[d] = (n[d] || 0) + 1;
-    const o = Object.keys(n).sort((a, b) => n[b] - n[a] || a.length - b.length);
-    return { y: g.y, v: +o[0] / 100, otras: o.slice(1).map(d => +d / 100), seguro: n[o[0]] > 1 };
+    const o = Object.keys(n).sort((a, b) => a.length - b.length || n[b] - n[a]); // una arruga añade cifras, nunca las quita
+    return { y: g.y, v: +o[0] / 100, otras: o.slice(1).map(d => +d / 100), seguro: n[o[0]] > 1, sola: g.d.length < 2 };
   });
 }
 // Pone horizontales los renglones: mide cuánto sube o baja cada uno y corrige con sus vecinos.
 function endereza(lineas, c, cw) {
   const m = lineas.map(l => { const p = l.filter(w => w.c > 35 && /[\p{L}\d]{2}/u.test(w.s)); return p.length > 1 && p.at(-1).x1 - p[0].x0 > cw * 8 ? { y: mediana(p.map(w => w.y)), k: (p.at(-1).y - p[0].y) / ((p.at(-1).x0 + p.at(-1).x1 - p[0].x0 - p[0].x1) / 2 || 1) } : null; }).filter(x => x && Math.abs(x.k) < .35);
   if (m.length < 3) return c;
+  return inclina(c, y => mediana([...m].sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y)).slice(0, 5).map(x => x.k)));
+}
+function inclina(c, cuanto) {
   const { width: w, height: h } = c, t = Object.assign(document.createElement('canvas'), { width: w, height: h }), o = c.getContext('2d').getImageData(0, 0, w, h), g = t.getContext('2d'), d = g.createImageData(w, h), a = new Uint32Array(o.data.buffer), b = new Uint32Array(d.data.buffer);
   b.fill(0xffffffff);
   for (let y = 0; y < h; y++) {
-    const k = mediana([...m].sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y)).slice(0, 5).map(x => x.k));
+    const k = cuanto(y);
     for (let x = 0; x < w; x++) { const y2 = Math.round(y + k * (x - 20)); if (y2 >= 0 && y2 < h) b[y * w + x] = a[y2 * w + x]; }
   }
   g.putImageData(d, 0, 0); return t;
@@ -142,10 +155,10 @@ function linea(l, q, cw) {
   const todo = l.map(w => w.s).join(' '), y = l[0].y, peso = todo.match(/(\d{1,2}\s?[.,]\s?\d{3})\s*\S{0,6}\s+(\d{1,3}\s?[.,]?\s?\d{2})(?!\d)/);
   if (peso && l[0].x0 > q + cw * .8) return { y, kg: num(peso[1]), p: /[.,]/.test(peso[2]) ? num(peso[2]) : +peso[2] / 100 };
   if (/^\D{0,2}\d\s?[.,]\s?\d{3}\s*[kK]/.test(todo)) return { y, kg: num(todo.match(/\d\s?[.,]\s?\d{3}/)[0]), p: null };
-  const n0 = q + cw * 1.3, n1 = q + cw * 22.6, uds = l.filter(w => (w.x0 + w.x1) / 2 < n0).map(w => w.s.replace(/\D/g, '')).join('');
-  const resto = l.filter(w => (w.x0 + w.x1) / 2 >= n0 && w.x0 < n1 - cw), unidad = l.filter(w => w.x1 > n1).map(w => w.s).join(' ').match(/\d{1,3}\s?[.,]\s?\d{2}(?!\d)/);
+  const n0 = q + cw * 1.3, n1 = q + cw * 24, uds = l.filter(w => (w.x0 + w.x1) / 2 < n0).map(w => w.s.replace(/\D/g, '')).join('');
+  const resto = l.filter(w => (w.x0 + w.x1) / 2 >= n0 && w.x0 < n1 - cw * 1.5), unidad = l.filter(w => w.x1 > n1).map(w => w.s).join(' ').match(/\d{1,3}\s?[.,]\s?\d{2}(?!\d)/);
   while (resto.length > 1 && (!/[\p{L}\d%]/u.test(resto.at(-1).s) || (resto.at(-1).c < 50 && resto.at(-1).s.length < 3))) resto.pop();
-  return { y, uds: +uds || 1, n: resto.map(w => w.s).join(' ').replace(/^[^\p{L}\d]+|[^\p{L}\d%.]+$/gu, ''), p: unidad ? num(unidad[0]) : null };
+  return { y, uds: +uds > 9 ? 1 : +uds || 1, n: resto.map(w => w.s).join(' ').replace(/^[^\p{L}\d]+|[^\p{L}\d%.]+$/gu, ''), p: unidad ? num(unidad[0]) : null };
 }
 function une(nombres, imp, h) {
   const nom = nombres.filter(n => n.kg || /[\p{L}\d]{2}/u.test(n.n)).map((n, i, l) => ({ ...n, cabeza: !n.kg && !!l[i + 1]?.kg, esp: n.p === null ? null : (n.kg || n.uds) * n.p }));
@@ -155,7 +168,7 @@ function une(nombres, imp, h) {
   for (let a = -1.5; a <= 1.5; a += .25) for (let b = -1.5; b <= 1.5; b += .25) {
     const N = nom.length, I = imp.length, M = Array.from({ length: N + 1 }, () => new Float64Array(I + 1)), D = Array.from({ length: N + 1 }, () => new Uint8Array(I + 1));
     for (let i = 1; i <= N; i++) for (let j = 1; j <= I; j++) {
-      const n = nom[i - 1], m = imp[j - 1], d = Math.abs(n.y + (a + (b - a) * (n.y - y0) / alto) * paso - m.y) / paso, v = d > 1 ? -9 : 1 - d * 1.2 + (bien(n, m) ? 2 : 0) - (n.cabeza ? 1.5 : 0);
+      const n = nom[i - 1], m = imp[j - 1], d = Math.abs(n.y + (a + (b - a) * (n.y - y0) / alto) * paso - m.y) / paso, v = d > 1 ? -9 : 1 - d * 1.2 + (bien(n, m) ? 2 : 0) - (n.cabeza ? 1.5 : 0) - (m.sola ? .5 : 0);
       const c = [M[i - 1][j], M[i][j - 1], M[i - 1][j - 1] + v]; let k = c[0] >= c[1] ? 0 : 1; if (c[2] > c[k]) k = 2; M[i][j] = c[k]; D[i][j] = k;
     }
     const p = M[N][I] - (Math.abs(a) + Math.abs(b)) * .3; if (p > mejor.p) mejor = { p, D };

@@ -276,8 +276,8 @@ function revisa(r) {
   const filasT = r.productos.map(x => {
     if (r.foto) x.n = yaConocido(x.n, nombres);
     const n = el('input', { value: x.n, maxLength: 60, ariaLabel: 'Nombre en el tique', autocomplete: 'off' }), p = el('input', { value: coma(x.p), inputMode: 'decimal', ariaLabel: 'Precio de ' + x.n, autocomplete: 'off' }), v = tiques.find(t => t.id === idTique(x.n));
-    const nota = [x.u === 'kg' ? 'Precio por kilo' : x.uds > 1 ? `Precio de una. Compraste ${x.uds}` : '', v && v.u === x.u && Math.abs(v.p - x.p) > .004 ? `La última vez, ${coma(v.p)} €` : '', x.duda && !cuadra ? 'Repasa este' : ''].filter(Boolean).join('. ');
-    return { x, n, p, li: el('li', { className: x.duda && !cuadra ? 'duda' : '' }, n, p, el('small', { hidden: !nota, textContent: nota })) };
+    const nota = [x.u === 'kg' ? 'Precio por kilo' : x.uds > 1 ? `Precio de una. Compraste ${x.uds}` : '', v && v.u === x.u && Math.abs(v.p - x.p) > .004 ? `La última vez, ${coma(v.p)} €` : '', x.repasa || (x.duda && !cuadra) ? 'Repasa este' : ''].filter(Boolean).join('. ');
+    return { x, n, p, li: el('li', { className: x.repasa || (x.duda && !cuadra) ? 'duda' : '' }, n, p, el('small', { hidden: !nota, textContent: nota })) };
   });
   $('#tForma ul').replaceChildren(...filasT.map(f => f.li));
   $('#tElige').hidden = true; $('#tForma').hidden = false; hojaT.scrollTop = 0;
