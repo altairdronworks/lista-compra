@@ -8,7 +8,7 @@ const LINEA = new RegExp(`^(.*?\\S)\\s+(?:(${P})\\s+)?(${P})\\D{0,4}$`);
 const igual = (a, b) => Math.abs(a - b) < .016;
 const nombreLimpio = t => t.replace(/^[^\p{L}\d]+|[^\p{L}\d.%)]+$/gu, '').replace(/\s+/g, ' ').toUpperCase();
 
-export function leeLineas(lineas, foto = false) {
+export function leeLineas(lineas) {
   const productos = []; let total = null, fecha = '', dentro = false, espera = null;
   const hayCab = lineas.some(l => /descrip|p\.?\s*unit/i.test(limpio(l)));
   for (const cruda of lineas) {
@@ -24,14 +24,10 @@ export function leeLineas(lineas, foto = false) {
       if (espera) productos.push({ n: espera.n, uds: 1, kg, p, u: 'kg', imp, duda: Math.abs(kg * p - imp) > .02 });
       espera = null; continue;
     }
-    // Una foto puede confundir el 1 del principio con l, I o |.
-    let uds = 1, resto = l, conUds = false;
-    const q = l.match(foto ? /^\W{0,3}(\d{1,2}|[lI|i])(?:\s+|(?=\p{L}{2}))(.+)$/u : /^(\d{1,3})\s+(.+)$/);
-    if (q) { uds = +q[1] || 1; resto = q[2]; conUds = true; }
-    const m = resto.match(LINEA);
-    if (!m) { espera = (conUds || foto) && /\p{L}{3}/u.test(resto) ? { n: nombreLimpio(resto) } : null; continue; }
-    if (!conUds && !foto) { espera = null; continue; }
-    const imp = n2(m[3]); let n = m[1], p = m[2] ? n2(m[2]) : null, duda = !conUds;
+    const q = l.match(/^(\d{1,3})\s+(.+)$/); if (!q) { espera = null; continue; }
+    const uds = +q[1] || 1, m = q[2].match(LINEA);
+    if (!m) { espera = /\p{L}{2}/u.test(q[2]) ? { n: nombreLimpio(q[2]) } : null; continue; }
+    const imp = n2(m[3]); let n = m[1], p = m[2] ? n2(m[2]) : null, duda = false;
     if (p !== null && !igual(p * uds, imp)) {
       if (uds === 1) { n += ' ' + m[2]; p = null; } else duda = true; // «LECHE 0,50 1,20»: el primer número es del nombre
     }
@@ -42,16 +38,54 @@ export function leeLineas(lineas, foto = false) {
   return { fecha, total, productos, suma: suma(productos) };
 }
 const suma = l => Math.round(l.reduce((a, x) => a + x.imp, 0) * 100) / 100;
+const cent = x => Math.round(x * 100) / 100;
+// Lo leído de una foto, ya repartido en columnas. Las cuentas del propio tique (kilos × precio) corrigen cifras mal leídas.
+export function leeFoto({ lineas, totales = [], fecha }) {
+  const productos = []; let espera = null;
+  for (const l of lineas) {
+    if (!l.imp && !l.kg) { espera = l.n && /\p{L}{2}/u.test(l.n) ? l.n : null; continue; }
+    const m = l.imp, todas = m ? [m.v, ...m.otras] : [];
+    if (l.kg) {
+      const esp = l.p ? cent(l.kg * l.p) : null, v = todas.find(x => esp !== null && Math.abs(x - esp) < .016), imp = v ?? m?.v ?? esp;
+      if (espera && imp) productos.push({ n: nombreLimpio(espera), uds: 1, kg: l.kg, p: v !== undefined ? l.p : cent(imp / l.kg), u: 'kg', imp, otras: todas.filter(x => x !== imp), duda: v === undefined });
+      espera = null; continue;
+    }
+    espera = null; if (!/\p{L}{2}/u.test(l.n)) continue;
+    let imp = m.v, uds = l.uds, p = imp, duda = !m.seguro;
+    if (l.p) { // con precio por unidad, importe ÷ precio da las unidades
+      const v = todas.find(x => Math.abs(x / l.p - Math.round(x / l.p)) < .001 && Math.round(x / l.p) > 1);
+      if (v !== undefined) { imp = v; p = l.p; uds = Math.round(v / l.p); duda = false; } else if (uds > 1) { p = cent(imp / uds); duda = Math.abs(p * uds - imp) > .001; }
+    } else if (uds > 1) { p = cent(imp / uds); duda = true; if (Math.abs(p * uds - imp) > .001) { p = imp; uds = 1; } }
+    productos.push({ n: nombreLimpio(l.n), uds, p, u: 'ud', imp, otras: todas.filter(x => x !== imp), duda });
+  }
+  const f = fecha?.match(/(\d{2})\D(\d{2})\D(\d{4})/);
+  return { fecha: f && +f[2] <= 12 && +f[1] <= 31 ? `${f[3]}-${f[2]}-${f[1]}` : '', total: null, totales, productos, suma: suma(productos) };
+}
+const cerca = (a, b) => { const x = idTique(a), y = idTique(b), n = Math.max(x.length, y.length); return n ? 1 - distancia(x, y) / n : 0; };
 // Un tique largo sale en varias fotos: lo que se repite al final de una y al principio de la otra cuenta una vez.
 export function junta(partes) {
-  const r = { fecha: '', total: null, productos: [] }, k = x => clave(x.n) + '|' + x.imp;
+  const ig = (x, y) => (Math.abs(x.imp - y.imp) < .001 ? .6 : 0) + cerca(x.n, y.n) * .6, totales = partes.flatMap(p => p.totales || []);
+  const r = { fecha: '', total: null, productos: [] };
   for (const p of partes) {
     r.fecha ||= p.fecha; r.total ??= p.total;
-    let n = Math.min(r.productos.length, p.productos.length);
-    while (n && !r.productos.slice(-n).every((x, i) => k(x) === k(p.productos[i]))) n--;
-    r.productos.push(...p.productos.slice(n));
+    let mejor = { n: 0, q: 0 };
+    for (let n = 1; n <= Math.min(r.productos.length, p.productos.length); n++) {
+      const q = r.productos.slice(-n).reduce((s, x, i) => s + ig(x, p.productos[i]), 0) / n;
+      if (q >= .7 && q * Math.sqrt(n) > mejor.q * Math.sqrt(mejor.n)) mejor = { n, q };
+    }
+    const base = r.productos.length - mejor.n;
+    p.productos.forEach((x, i) => {
+      if (i >= mejor.n) { r.productos.push(x); return; }
+      const v = r.productos[base + i], otras = [...new Set([v.imp, x.imp, ...(v.otras || []), ...(x.otras || [])])];
+      const b = v.duda && !x.duda ? x : v; r.productos[base + i] = { ...b, n: v.n, otras: otras.filter(o => o !== b.imp), duda: b.duda || Math.abs(v.imp - x.imp) > .001 };
+    });
   }
-  return { ...r, suma: suma(r.productos) };
+  let s = suma(r.productos);
+  if (totales.length && !totales.some(t => igual(t, s))) { // una cifra con dos lecturas: vale la que hace cuadrar el total
+    cambia: for (const x of r.productos) for (const o of x.otras || []) if (totales.some(t => igual(t, s - x.imp + o))) { x.p = x.u === 'kg' ? cent(o / x.kg) : cent(o / x.uds); x.imp = o; s = suma(r.productos); break cambia; }
+  }
+  r.total ??= totales.find(t => igual(t, s)) ?? totales.find((t, i) => totales.indexOf(t) !== i) ?? totales[0] ?? null;
+  return { ...r, suma: s };
 }
 
 export const idTique = n => limpio(n).replace(/[^a-z0-9ñç]+/g, ' ').trim().slice(0, 100);
