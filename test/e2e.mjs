@@ -51,8 +51,12 @@ try {
   // leer en voz alta
   await A.p.evaluate(() => { window.__dicho = []; const y = window.speechSynthesis; y.speak = u => { window.__dicho.push(u.text); window.__ult = u; }; y.cancel = () => {}; });
   await A.p.click('#lee-lista'); const dicho = await A.p.evaluate(() => window.__dicho), esp = await lista(A.p);
-  assert.match(dicho[0], /^Falta/); assert.deepEqual(dicho.slice(1).map(x => x.split(':')[0]), esp.map(x => x[0])); assert.equal(await A.p.getAttribute('#lee-lista', 'aria-label'), 'Parar de leer');
+  assert.match(dicho[0], /^Faltan \d+ cosas/); assert.equal(dicho.length, esp.length + 1); assert.match(dicho.at(-1), /^Y por último/); assert.equal(await A.p.getAttribute('#lee-lista', 'aria-label'), 'Parar de leer');
   await A.p.evaluate(() => window.__ult.onend()); assert.match(await A.p.getAttribute('#lee-lista', 'aria-label'), /^Leer/); ok('lee en voz alta lo que falta, por pasillos'); console.log('   ' + dicho.join(' '));
+  await A.p.evaluate(() => { speechSynthesis.getVoices = () => [['spanish', 'es_US', 'a'], ['español España', 'es_ES', 'b'], ['Mónica', 'es-ES', 'c']].map(([name, lang, voiceURI]) => ({ name, lang, voiceURI, localService: true })); window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } }; });
+  await A.p.click('#lee-lista'); assert.equal(await A.p.evaluate(() => window.__ult.voice.lang), 'es_ES'); await A.p.click('#aviso button'); await A.p.waitForSelector('#vozHoja[open]');
+  await A.p.click('#vozHoja .opciones button:has-text("Mónica")'); assert.equal(await A.p.getAttribute('#vozHoja .opciones button:has-text("Mónica")', 'aria-pressed'), 'true'); await A.p.click('.ritmo button:has-text("Despacio")'); await A.p.screenshot({ path: fin + '/voz.png' }); await A.p.click('#vozLista'); await A.p.click('#lee-lista');
+  assert.deepEqual(await A.p.evaluate(() => [window.__ult.voice.voiceURI, window.__ult.rate]), ['c', .88]); await A.p.click('#lee-lista'); ok('elegir voz y ritmo, y se recuerda');
   // arrastrar un pasillo entero con el dedo (toques de verdad por CDP)
   { const cdp = await A.c.newCDPSession(A.p), toca = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     const arrastra = async (sel, alto) => { const q = await A.p.locator(sel).boundingBox(); let x = q.x + q.width / 2, y = q.y + q.height / 2; await toca('touchStart', x, y); for (let i = 0; i < 12; i++) { y += (alto - y) / (12 - i); await toca('touchMove', x, y); await A.p.waitForTimeout(16); } await A.p.waitForTimeout(80); await A.p.screenshot({ path: fin + '/arrastre.png' }); await toca('touchEnd'); };

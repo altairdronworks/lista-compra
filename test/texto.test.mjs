@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { productos, seccionDe, candidatos } from '../docs/texto.js';
+import { productos, seccionDe, candidatos, dilo, frases } from '../docs/texto.js';
 const f = t => productos(t).map(x => (x.cantidad ? x.cantidad + ' | ' : '') + x.nombre);
 const casos = {
   'leche, huevos y pan de molde': ['Leche', 'Huevos', 'Pan de molde'],
@@ -27,4 +27,11 @@ test('candidatos', () => {
   assert.equal(candidatos('Tomate frito estilo casero', l)[0].it.nombre, 'Tomate frito');
   assert.equal(candidatos('Galletas María', l).length, 0);
 });
-test('cantidades en voz alta', async () => { const { diCantidad: d } = await import('../docs/texto.js'); assert.deepEqual(['1 kg', '2 kg', '500 g', '1,5 l', '1 docena', '6', '2 bandejas'].map(d), ['1 kilo', '2 kilos', '500 gramos', '1,5 litros', '1 docena', '6', '2 bandejas']); });
+
+for (const [a, e] of [[['Patatas', '2 kg'], '2 kilos de patatas'], [['Tomates', '1,5 kg'], 'kilo y medio de tomates'], [['Tomates', '2,5 kg'], '2 kilos y medio de tomates'], [['Huevos', '½ docena'], 'media docena de huevos'], [['Leches', '2'], '2 leches'], [['Leche', '2'], 'leche, 2'], [['Carne picada', '500 g'], '500 gramos de carne picada'], [['Pan', '1 barra'], 'una barra de pan'], [['Agua', '6 botellas'], '6 botellas de agua'], [['Aceite', '1 l'], 'un litro de aceite'], [['Leche', ''], 'leche'], [['Queso', 'el de siempre'], 'queso, el de siempre'], [['WC net', ''], 'WC net']])
+  test('dice: ' + a.join(' '), () => assert.equal(dilo(...a), e));
+test('lee la lista como una persona', () => {
+  const i = (nombre, cantidad) => ({ nombre, cantidad });
+  assert.deepEqual(frases([[i('Tomates'), i('Lechuga')], [i('Pan')], [i('Leches', '2'), i('Hinojo')]]), ['Faltan 5 cosas.', 'Tomates y lechuga.', 'Pan.', 'Y por último, 2 leches e hinojo.']);
+  assert.deepEqual(frases([[i('Leche')]]), ['Solo falta una cosa: leche.']); assert.deepEqual(frases([]), ['No falta nada.']);
+});

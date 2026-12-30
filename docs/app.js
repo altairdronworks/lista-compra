@@ -1,7 +1,9 @@
 import { SECCIONES } from './datos.js';
-import { productos, seccionDe, candidatos, diCantidad, clave as claveTexto } from './texto.js';
+import { productos, seccionDe, candidatos, frases, clave as claveTexto } from './texto.js';
 import { Sinc, llama } from './sinc.js';
+import * as habla from './voz.js';
 import { arrastrable, asa } from './arrastra.js';
+import { precioDe, parecidos, yaConocido, idTique, euros, dia } from './tique.js';
 
 const $ = s => document.querySelector(s);
 const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e; };
@@ -27,24 +29,32 @@ const orden = () => {
 const aprendido = () => Object.fromEntries(s.todos('seccion').map(d => [d.id, d.data.seccion]));
 const items = () => s.todos('item').map(d => ({ id: d.id, ...d.data }));
 
+// Precios: ajuste «tique/<nombre en el tique>» {n, p, u, f, pa, fa}. Los elegidos a mano: ajuste «precio/<producto>» {t}.
+let tiques = [];
+const cargaTiques = () => { tiques = s.todos('ajuste').filter(d => d.id.startsWith('tique/')).map(d => ({ id: d.id.slice(6), ...d.data })); };
+const idPrecio = nombre => 'precio/' + (claveTexto(nombre).slice(0, 100) || '_');
+const precio = nombre => { const e = s.uno('ajuste', idPrecio(nombre)); return e ? tiques.find(t => t.id === e.t) || null : precioDe(nombre, tiques); };
+
 const filas = new Map();
 function fila(it) {
   let f = filas.get(it.id);
   if (!f) {
-    const nombre = el('b'), cant = el('span');
-    const abre = el('button', { className: 'prod', type: 'button' }, nombre, cant);
+    const nombre = el('b'), cant = el('span'), vale = el('small');
+    const abre = el('button', { className: 'prod', type: 'button' }, nombre, cant, vale);
     const quita = el('button', { className: 'quita', type: 'button', innerHTML: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' });
-    f = { li: el('li', {}, abre, quita), nombre, cant, abre, quita };
+    f = { li: el('li', {}, abre, quita), nombre, cant, vale, abre, quita };
     abre.onclick = () => editar(it.id); quita.onclick = () => quitar(it.id);
     filas.set(it.id, f);
   }
-  f.nombre.textContent = it.nombre; f.cant.textContent = it.cantidad || '';
+  f.nombre.textContent = it.nombre; f.cant.textContent = it.cantidad || ''; f.cant.hidden = !it.cantidad;
+  const t = tiques.length ? precio(it.nombre) : null; f.vale.hidden = !t; f.vale.replaceChildren(...t ? [el('strong', {}, euros(t)), ' el ' + dia(t.f)] : []);
   f.quita.setAttribute('aria-label', 'Quitar ' + it.nombre);
   return f.li;
 }
 let moviendo = false, visibles = [];
 function pinta() {
   if (moviendo) return; // al soltar se repinta
+  cargaTiques();
   const l = items(), porS = {}, c = cambios();
   for (const it of l) (porS[pasilloDe(it.seccion, c)] ??= []).push(it);
   $('#lista').replaceChildren(...orden().filter(x => porS[x]).map(x => el('section', {},
@@ -64,9 +74,9 @@ function textoEstado() {
 }
 
 let tAviso;
-function avisa(texto, deshacer) {
+function avisa(texto, deshacer, boton = 'Deshacer') {
   const a = $('#aviso'); a.firstElementChild.textContent = texto;
-  a.lastElementChild.hidden = !deshacer; a.lastElementChild.onclick = () => { a.hidden = true; deshacer(); };
+  a.lastElementChild.hidden = !deshacer; a.lastElementChild.textContent = boton; a.lastElementChild.onclick = () => { a.hidden = true; deshacer(); };
   const v = camara.open ? camara : $('#pasillos').open ? $('#pasillos') : null;
   if (v) v.append(a); else if (a.parentElement !== document.body) document.body.append(a);
   a.hidden = false; clearTimeout(tAviso); tAviso = setTimeout(() => { a.hidden = true; }, 7000);
@@ -100,23 +110,32 @@ caja.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefa
 $('#barra').onsubmit = e => { e.preventDefault(); if (anadir(caja.value)) { caja.value = ''; ajusta(); } };
 
 /* ---------- leer la lista en voz alta ---------- */
-const lector2 = window.speechSynthesis, altavoz = $('#lee-lista');
-let leyendo = null;
-const calla = () => { leyendo = null; lector2?.cancel(); altavoz.classList.remove('activo'); altavoz.setAttribute('aria-label', 'Leer en voz alta lo que falta'); };
-altavoz.hidden = !lector2;
+const altavoz = $('#lee-lista'), hojaVoz = $('#vozHoja');
+let leyendo = false;
+const marca = si => { leyendo = si; altavoz.classList.toggle('activo', si); altavoz.setAttribute('aria-label', si ? 'Parar de leer' : 'Leer en voz alta lo que falta'); };
+const calla = () => { habla.calla(); marca(false); };
+altavoz.hidden = !habla.hay;
 altavoz.onclick = () => {
   if (leyendo) { calla(); return; }
-  const l = items(), frases = visibles.map(x => nombreDe(x) + ': ' + l.filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t).map(i => i.nombre + (i.cantidad ? ', ' + diCantidad(i.cantidad) : '')).join('; ') + '.');
-  frases.unshift(!l.length ? 'No falta nada.' : l.length === 1 ? 'Falta un producto.' : `Faltan ${l.length} productos.`);
-  lector2.cancel();
-  const voces = lector2.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang)), voz2 = voces.find(v => /^es[-_]ES/i.test(v.lang)) || voces[0];
-  // Una frase por pasillo: Chrome corta las lecturas largas. Se guardan aquí para que no se pierda el aviso de fin.
-  const us = frases.map(f => Object.assign(new SpeechSynthesisUtterance(f), { lang: 'es-ES', rate: .95 }, voz2 && { voice: voz2 }));
-  leyendo = us;
-  us.at(-1).onend = () => { if (leyendo === us) calla(); };
-  for (const u of us) { u.onerror = e => { if (leyendo !== us) return; calla(); if (!['interrupted', 'canceled'].includes(e.error)) avisa('Este móvil no ha podido leer la lista en voz alta'); }; lector2.speak(u); }
-  altavoz.classList.add('activo'); altavoz.setAttribute('aria-label', 'Parar de leer');
+  const l = items(), grupos = visibles.map(x => l.filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t));
+  marca(true); habla.di(frases(grupos), { fin: () => marca(false), mal: () => avisa('Este móvil no ha podido leer la lista en voz alta') });
+  avisa('Leyendo la lista', abreVoz, 'Cambiar voz');
 };
+const MUESTRA = ['Faltan cuatro cosas.', 'Dos kilos de patatas y tomates.', 'Y por último, leche.'];
+function pintaVoces() {
+  const l = habla.voces(), n = habla.nombres(l), e = habla.elegida(), a = habla.ajustes();
+  hojaVoz.querySelector('.opciones').replaceChildren(...l.map((v, i) => el('button', { type: 'button', ariaPressed: String(v.voiceURI === e.voiceURI), textContent: n[i], onclick: () => { habla.cambia({ id: v.voiceURI }); pintaVoces(); habla.di(MUESTRA); } })));
+  $('#sinVoces').hidden = l.length > 0;
+  for (const b of hojaVoz.querySelectorAll('.ritmo button')) { b.ariaPressed = String(+b.value === a.ritmo); b.onclick = () => { habla.cambia({ ritmo: +b.value }); pintaVoces(); habla.di(MUESTRA); }; }
+}
+function abreVoz() {
+  calla(); pintaVoces();
+  const ios = /iPhone|iPad/.test(navigator.userAgent), droide = /Android/.test(navigator.userAgent);
+  $('#ayudaAndroid').hidden = ios; $('#ayudaIphone').hidden = droide;
+  hojaVoz.showModal();
+}
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (hojaVoz.open) pintaVoces(); });
+$('#vozLista').onclick = () => hojaVoz.close(); hojaVoz.onclose = () => habla.calla();
 document.addEventListener('visibilitychange', () => { if (document.hidden && leyendo) calla(); });
 
 const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -154,8 +173,14 @@ function editar(id) {
   const d = s.uno('item', id); if (!d) return;
   $('#eNombre').value = d.nombre; $('#eCantidad').value = d.cantidad || '';
   $('#eSeccion').replaceChildren(...orden().map(x => el('option', { value: x, textContent: nombreDe(x) }))); $('#eSeccion').value = pasilloDe(d.seccion);
+  const t0 = precio(d.nombre), pr = $('#ePrecio'), cerca = parecidos(d.nombre, tiques).map(x => x.t), resto = tiques.filter(t => !cerca.includes(t)).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  $('#ePrecios').hidden = !tiques.length;
+  pr.replaceChildren(el('option', { value: '', textContent: 'Sin precio' }), ...[...cerca, ...resto].map(t => el('option', { value: t.id, textContent: `${t.n}, ${euros(t)}` }))); pr.value = t0?.id || '';
+  const antes = () => { const t = tiques.find(t => t.id === pr.value); $('#eAntes').textContent = t ? `Comprado el ${dia(t.f)}.` + (t.fa ? ` Antes, ${euros({ p: t.pa, u: t.u })} el ${dia(t.fa)}.` : '') : ''; };
+  pr.onchange = antes; antes();
   $('#edita form').onsubmit = () => {
     const nombre = $('#eNombre').value.trim() || d.nombre, seccion = $('#eSeccion').value;
+    if (pr.value !== (t0?.id || '')) s.pon('ajuste', idPrecio(nombre), { t: pr.value });
     if (seccion !== pasilloDe(d.seccion)) s.pon('seccion', claveTexto(nombre).slice(0, 120) || '_', { seccion });
     if (s.uno('item', id)) s.pon('item', id, { ...d, nombre, cantidad: $('#eCantidad').value.trim(), seccion });
   };
@@ -226,6 +251,48 @@ const abreOrden = () => { borrador = orden(); pintaOrden(); $('#pasillos').showM
 $('#abrePasillos').onclick = abreOrden;
 $('#ordenListo').onclick = () => $('#pasillos').close();
 $('#pasillos').onclose = () => { if ($('#aviso').parentElement === $('#pasillos')) document.body.append($('#aviso')); };
+
+/* ---------- precios del tique ---------- */
+const hojaT = $('#tique'), T0 = 'Elige el PDF que Mercadona manda por correo o una foto del tique de papel. Si es largo, haz varias fotos seguidas y elígelas juntas.';
+let lectura = 0;
+const vuelveT = texto => { $('#tTexto').textContent = texto; $('#tElige').hidden = false; $('#tForma').hidden = true; };
+$('#abreTique').onclick = () => { lectura++; vuelveT(T0); hojaT.showModal(); };
+hojaT.onclose = () => { lectura++; };
+for (const q of [$('#tArchivo'), $('#tFoto')]) q.onchange = async () => {
+  const fs = [...q.files], yo = ++lectura; q.value = ''; if (!fs.length) return;
+  const di = t => { if (yo === lectura) $('#tTexto').textContent = t; };
+  $('#tElige').hidden = true; di('Abriendo el lector');
+  let r;
+  try { r = await (await import('./leetique.js')).leeTique(fs, di); } catch (e) { console.warn(e); if (yo === lectura) vuelveT(navigator.onLine ? 'No he podido abrir ese archivo. Prueba con otro.' : 'La primera vez hace falta conexión para bajar el lector. Prueba cuando tengas cobertura.'); return; }
+  if (yo !== lectura) return;
+  if (!r.productos.length) { vuelveT(r.foto ? 'No leo ningún producto. Haz la foto de frente, con luz y con el tique llenando la pantalla.' : 'En ese PDF no encuentro productos. ¿Es el tique de Mercadona?'); return; }
+  revisa(r);
+};
+const coma = n => n.toFixed(2).replace('.', ',');
+function revisa(r) {
+  const hoy = new Date().toLocaleDateString('sv'), nombres = tiques.map(t => t.n), cuadra = r.total !== null && Math.abs(r.suma - r.total) < .016;
+  $('#tFecha').max = hoy; $('#tFecha').value = r.fecha && r.fecha <= hoy ? r.fecha : hoy;
+  $('#tTexto').textContent = `${r.productos.length === 1 ? '1 línea' : r.productos.length + ' líneas'}. ` + (cuadra ? `Suman ${coma(r.total)} €, igual que el total.` : r.total === null ? 'No veo el total. Repasa los precios.' : `Suman ${coma(r.suma)} € y el total es ${coma(r.total)} €. Repasa los precios.`) + (r.fecha ? '' : ' No he leído la fecha, compruébala.');
+  const filasT = r.productos.map(x => {
+    if (r.foto) x.n = yaConocido(x.n, nombres);
+    const n = el('input', { value: x.n, maxLength: 60, ariaLabel: 'Nombre en el tique', autocomplete: 'off' }), p = el('input', { value: coma(x.p), inputMode: 'decimal', ariaLabel: 'Precio de ' + x.n, autocomplete: 'off' }), v = tiques.find(t => t.id === idTique(x.n));
+    const nota = [x.u === 'kg' ? 'Precio por kilo' : x.uds > 1 ? `Precio de una. Compraste ${x.uds}` : '', v && v.u === x.u && Math.abs(v.p - x.p) > .004 ? `La última vez, ${coma(v.p)} €` : '', x.duda && !cuadra ? 'Repasa este' : ''].filter(Boolean).join('. ');
+    return { x, n, p, li: el('li', { className: x.duda && !cuadra ? 'duda' : '' }, n, p, el('small', { hidden: !nota, textContent: nota })) };
+  });
+  $('#tForma ul').replaceChildren(...filasT.map(f => f.li));
+  $('#tElige').hidden = true; $('#tForma').hidden = false; hojaT.scrollTop = 0;
+  $('#tForma').onsubmit = () => {
+    const f = $('#tFecha').value, antes = new Map(); let k = 0;
+    for (const { x, n, p } of filasT) {
+      const nombre = n.value.trim().toUpperCase(), id = idTique(nombre), v = +p.value.replace(',', '.'); if (!id || !(v > 0 && v < 10000)) continue;
+      const doc = 'tique/' + id, d = s.uno('ajuste', doc); if (d && d.f > f) continue; // un tique viejo no pisa un precio más nuevo
+      if (!antes.has(doc)) antes.set(doc, d);
+      const ant = d && d.f < f && d.u === x.u ? { pa: d.p, fa: d.f } : d && d.f === f && d.fa ? { pa: d.pa, fa: d.fa } : {};
+      s.pon('ajuste', doc, { n: nombre, p: v, u: x.u, f, ...ant }); k++;
+    }
+    avisa(k ? `Precios guardados: ${antes.size}` : 'No hay precios nuevos que guardar', k ? () => { for (const [doc, d] of antes) s.pon('ajuste', doc, d || {}, !d); } : null);
+  };
+}
 
 /* ---------- código de barras ---------- */
 const camara = $('#camara'), video = $('#camara video'), lee = $('#lee');

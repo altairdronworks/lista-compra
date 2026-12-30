@@ -16,6 +16,7 @@ for (const [id, , lista] of SECCIONES) for (const termino of lista.split(',')) {
   if (!DICC.has(k)) DICC.set(k, id);
   MAX = Math.max(MAX, k.split(' ').length);
 }
+export const conocida = r => DICC.has(r);
 function mayor(rs, i) { // término más largo del diccionario que empieza en i
   for (let n = Math.min(MAX, rs.length - i); n > 0; n--) {
     const s = DICC.get(rs.slice(i, i + n).join(' '));
@@ -45,7 +46,7 @@ const NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis:
 const UNI = { kilo: 'kg', kilos: 'kg', kg: 'kg', gramo: 'g', gramos: 'g', g: 'g', gr: 'g', litro: 'l', litros: 'l', l: 'l', docena: 'docena', docenas: 'docenas' };
 for (const u of ['paquete', 'botella', 'lata', 'bote', 'caja', 'bolsa', 'barra', 'bandeja', 'garrafa', 'brik', 'brick', 'pack', 'tarro', 'cartón', 'carton', 'rollo', 'manojo', 'sobre', 'tableta', 'malla', 'unidad'])
   UNI[u] = u, UNI[u + (/[nd]$/.test(u) ? 'es' : 's')] = u + (/[nd]$/.test(u) ? 'es' : 's');
-const ENLACE = new Set(['de', 'del', 'con', 'sin', 'para', 'en', 'al', 'a', 'la', 'el', 'los', 'las', 'por', 'tipo', 'd', 'lo'].map(p => raiz(p)));
+export const ENLACE = new Set(['de', 'del', 'con', 'sin', 'para', 'en', 'al', 'a', 'la', 'el', 'los', 'las', 'por', 'tipo', 'd', 'lo'].map(p => raiz(p)));
 const ARTICULO = new Set(['el', 'la', 'los', 'las', 'unos', 'unas', 'algo', 'mas', 'tambien', 'otro', 'otra', 'y', 'e', 'de', 'del']);
 const RELLENO = /^(?:(?:vale|a ver|oye|bueno|pues|necesitamos|necesito|hay que|tenemos que|tengo que|quiero|queremos|comprar|compra|apunta(?:me)?|añade(?:me)?|pon(?:me)?|anota(?:me)?|falta[n]?|nos falta[n]?|tambien|y)\s+)+/;
 
@@ -111,6 +112,26 @@ export function candidatos(descripcion, items) {
   }).filter(Boolean).sort((a, b) => b.p - a.p);
 }
 
-// «1 kg» se lee «1 kilo». El resto se deja como está.
-const UNIDAD = { kg: ['kilo', 'kilos'], g: ['gramo', 'gramos'], gr: ['gramo', 'gramos'], l: ['litro', 'litros'], ml: ['mililitro', 'mililitros'], cl: ['centilitro', 'centilitros'], ud: ['unidad', 'unidades'], uds: ['unidad', 'unidades'] };
-export const diCantidad = c => c.replace(/(\d+(?:[.,]\d+)?)\s*(kg|gr|g|ml|cl|l|uds|ud)\b\.?/gi, (_, n, u) => `${n} ${UNIDAD[u.toLowerCase()][n === '1' ? 0 : 1]}`);
+// Para leer en voz alta como lo diría una persona: «2 kg» y «Patatas» es «dos kilos de patatas».
+const UNIDAD = { kg: ['kilo', 'kilos'], g: ['gramo', 'gramos'], gr: ['gramo', 'gramos'], l: ['litro', 'litros'], ml: ['mililitro', 'mililitros'], cl: ['centilitro', 'centilitros'] };
+const FEM = /^(docena|botella|lata|caja|bolsa|barra|bandeja|garrafa|tableta|malla|unidad)/;
+export function dilo(nombre, cantidad = '') {
+  // Las siglas se quedan; el resto en minúscula para que no cambie el tono a media frase.
+  const n = /^\p{Lu}\p{Ll}/u.test(nombre) ? nombre[0].toLowerCase() + nombre.slice(1) : nombre, c = cantidad.trim();
+  if (!c) return n;
+  const m = c.match(/^(½|\d+(?:[.,]\d+)?)\s*(\p{L}+)?\.?$/u); if (!m) return `${n}, ${c}`;
+  const x = m[1].replace('.', ','), corta = (m[2] || '').toLowerCase();
+  if (!corta) return x === '1' ? n : x === '½' ? `medio ${n}` : /s$/.test(n.split(' ')[0]) ? `${x} ${n}` : `${n}, ${x}`;
+  if (/^uds?$/.test(corta)) return `${n}, ${x === '1' ? 'una' : x}`;
+  const u = UNIDAD[corta] ? UNIDAD[corta][x === '1' || x === '½' || x === '1,5' ? 0 : 1] : corta, f = FEM.test(u);
+  return `${x === '½' ? (f ? 'media ' : 'medio ') + u : x === '1' ? (f ? 'una ' : 'un ') + u : x === '1,5' && UNIDAD[corta] ? u + ' y medio' : /,5$/.test(x) && UNIDAD[corta] ? `${x.slice(0, -2)} ${u} y medio` : `${x} ${u}`} de ${n}`;
+}
+const y = (a, b) => `${a} ${/^h?i(?![aeou])/i.test(b) ? 'e' : 'y'} ${b}`;
+export const enumera = l => l.length < 2 ? l.join('') : y(l.slice(0, -1).join(', '), l.at(-1));
+// Una frase por pasillo, sin nombrarlo: así suena a lista dicha de viva voz y las pausas marcan el cambio de pasillo.
+export function frases(grupos) {
+  const n = grupos.flat().length; if (!n) return ['No falta nada.'];
+  const f = grupos.map(g => enumera(g.map(i => dilo(i.nombre, i.cantidad)))), may = t => t[0].toUpperCase() + t.slice(1);
+  if (n === 1) return [`Solo falta una cosa: ${f[0]}.`];
+  return [`Faltan ${n} cosas.`, ...f.map((t, i) => i && i === f.length - 1 ? `Y por último, ${t}.` : may(t) + '.')];
+}

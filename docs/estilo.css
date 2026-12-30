@@ -61,3 +61,11 @@ button:disabled{opacity:.6}
 #pasillos li button.asa{background:none;width:48px}#pasillos li{gap:4px}
 #pasillos .nombre{flex:1;display:flex;align-items:center;gap:8px;min-height:52px;text-align:left;font-weight:600;padding:4px 0}.nombre i{color:var(--soft)}.nombre svg{width:18px;height:18px}
 .otro{width:100%;min-height:52px;border-radius:16px;background:var(--l2);color:var(--verde);font-weight:700;margin-bottom:8px}
+.prod small{flex:0 0 100%;font-size:14px;line-height:20px;color:var(--soft)}.prod strong{color:var(--ink);font-weight:600}
+.bot{display:grid!important;place-items:center;position:relative;margin:0 0 8px!important;cursor:pointer;min-height:56px;font-size:18px!important;overflow:hidden}.bot.fuerte{color:#fff!important}.bot.otro{color:var(--verde)!important}.bot input{position:absolute;inset:0;height:100%!important;margin:0!important;opacity:0;cursor:pointer}.bot:focus-within{outline:3px solid var(--verde);outline-offset:2px}
+#eAntes{display:block;margin-top:4px;min-height:20px}
+#tForma ul{margin-bottom:16px}#tForma li{display:grid;grid-template-columns:1fr 88px;gap:0 8px;padding:8px 0;border-top:1px solid var(--raya)}#tForma li:first-child{border:0}
+#tForma li input{height:48px;margin:0}#tForma li input+input{text-align:right;font-weight:600}#tForma li small{grid-column:1/-1;font-size:14px;line-height:20px;color:var(--soft);padding:4px 0 0 12px}.duda input{border-color:#c25700}.duda small{color:#a04400!important;font-weight:600}
+#tForma .fuerte{position:sticky;bottom:0}
+.hoja h3{margin:16px 0 8px;font:600 16px/24px var(--tit)}.ritmo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.ritmo button{min-height:52px;border-radius:16px;background:var(--l2);font-weight:600}
+[aria-pressed=true]{outline:2px solid var(--verde);outline-offset:-2px;color:var(--verde)}

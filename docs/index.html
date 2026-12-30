@@ -22,6 +22,7 @@
 <header>
   <div><h1>Compra</h1><p id="estado" role="status">Abriendo la lista</p></div>
   <button id="lee-lista" class="plano solo" aria-label="Leer en voz alta lo que falta"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h4l5 4v-13l-5 4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button>
+  <button id="abreTique" hidden class="plano solo" aria-label="Precios del tique"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg></button>
   <button id="abrePasillos" class="plano">Pasillos</button>
   <button id="invita" class="plano" aria-label="Invitar"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 7v6M16 10h6"/></svg></button>
 </header>
@@ -48,7 +49,22 @@
     <label>Producto<input id="eNombre" required maxlength="80"></label>
     <label>Cantidad<input id="eCantidad" maxlength="30" placeholder="1"></label>
     <label>Pasillo<select id="eSeccion"></select></label>
+    <label id="ePrecios">Precio del tique<select id="ePrecio"></select><small id="eAntes"></small></label>
     <button class="fuerte" value="ok">Guardar</button>
+  </form>
+  <button class="cierra">Cancelar</button>
+</dialog>
+<dialog id="tique" class="hoja">
+  <h2>Precios del tique</h2>
+  <p id="tTexto" role="status"></p>
+  <div id="tElige">
+    <label class="fuerte bot">Elegir PDF o fotos<input type="file" id="tArchivo" accept="application/pdf,image/*" multiple></label>
+    <label class="otro bot">Hacer una foto<input type="file" id="tFoto" accept="image/*" capture="environment"></label>
+  </div>
+  <form method="dialog" id="tForma" hidden>
+    <label>Fecha de la compra<input type="date" id="tFecha" required></label>
+    <ul></ul>
+    <button class="fuerte" value="ok">Guardar precios</button>
   </form>
   <button class="cierra">Cancelar</button>
 </dialog>
@@ -66,6 +82,14 @@
     <button class="fuerte" value="ok">Guardar</button>
   </form>
   <button class="cierra">Cancelar</button>
+</dialog>
+<dialog id="vozHoja" class="hoja">
+  <h2>Voz para leer la lista</h2><p>Toca una para oírla. Se queda la última que toques, solo en este móvil.</p>
+  <div class="opciones"></div><p id="sinVoces" hidden>Este móvil no tiene ninguna voz en español.</p>
+  <h3>Ritmo</h3><div class="ritmo"><button type="button" value="0.88">Despacio</button><button type="button" value="1">Normal</button><button type="button" value="1.15">Rápido</button></div>
+  <p id="ayudaAndroid">¿Ninguna te convence? En Android la voz se cambia en los ajustes del móvil. Busca allí «texto a voz», entra en el motor de Google, «Instalar datos de voz», español de España, y prueba las que salen.</p>
+  <p id="ayudaIphone">En el iPhone, Safari solo deja usar las voces que ya trae el móvil.</p>
+  <button class="fuerte" id="vozLista">Listo</button>
 </dialog>
 <dialog id="entra" class="hoja">
   <h2></h2><p></p>
