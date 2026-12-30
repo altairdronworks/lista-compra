@@ -3,7 +3,7 @@ import { productos, seccionDe, candidatos, frases, clave as claveTexto } from '.
 import { Sinc, llama } from './sinc.js';
 import * as habla from './voz.js';
 import { arrastrable, asa } from './arrastra.js';
-import { precioDe, parecidos, yaConocido, idTique, euros, dia } from './tique.js';
+import { precioDe, parecidos, yaConocido, idTique, euros, dia, coste, anterior } from './tique.js';
 
 const $ = s => document.querySelector(s);
 const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e; };
@@ -47,7 +47,8 @@ function fila(it) {
     filas.set(it.id, f);
   }
   f.nombre.textContent = it.nombre; f.cant.textContent = it.cantidad || ''; f.cant.hidden = !it.cantidad;
-  const t = tiques.length ? precio(it.nombre) : null; f.vale.hidden = !t; f.vale.replaceChildren(...t ? [el('strong', {}, euros(t)), ' el ' + dia(t.f)] : []);
+  const t = tiques.length ? precio(it.nombre) : null; f.vale.hidden = !t; f.vale.replaceChildren(...t ? [el('span', {}, el('strong', {}, euros(t)), ' el ' + dia(t.f)), ...t.fa ? [' ', el('span', { className: 'antes' }, anterior(t))] : []] : []);
+  f.it = it; f.t = t; f.c = coste(it.cantidad, t);
   f.quita.setAttribute('aria-label', 'Quitar ' + it.nombre);
   return f.li;
 }
@@ -63,9 +64,21 @@ function pinta() {
     el('ul', {}, ...porS[x].map(fila)))));
   visibles = orden().filter(x => porS[x]);
   for (const id of filas.keys()) if (!l.some(i => i.id === id)) filas.delete(id);
-  $('#vacia').hidden = l.length > 0;
+  $('#vacia').hidden = l.length > 0; sumaLista();
   $('#estado').dataset.n = l.length; textoEstado();
 }
+// Suma aproximada de lo que falta. Lo que no se puede contar se dice, no suma cero.
+const suma = $('#suma'), hojaS = $('#cuenta'), coma = n => n.toFixed(2).replace('.', ',');
+function sumaLista() {
+  const l = visibles.flatMap(x => items().filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t)).map(i => filas.get(i.id)), no = l.filter(f => f.c.no), si = l.filter(f => !f.c.no);
+  suma.hidden = !l.length || !tiques.length; if (suma.hidden) { if (hojaS.open) hojaS.close(); return; }
+  const total = si.length ? `Unos ${coma(si.reduce((a, f) => a + f.c.v, 0))} €` : 'Sin suma todavía', faltan = no.length ? `Sin contar ${no.length} de ${l.length}` : 'Todo contado';
+  suma.replaceChildren(el('b', {}, total), el('span', {}, faltan));
+  const linea = f => el('li', {}, el('button', { type: 'button', onclick: () => { hojaS.close(); editar(f.it.id); } }, el('span', {}, f.it.nombre + (f.it.cantidad ? `, ${f.it.cantidad}` : ''), f.c.no ? el('small', {}, f.c.no) : ''), f.c.no ? '' : el('b', {}, coma(f.c.v) + ' €')));
+  $('#cTotal').textContent = total;
+  $('#cNo').hidden = !no.length; $('#cNo ul').replaceChildren(...no.map(linea)); $('#cSi').hidden = !si.length; $('#cSi ul').replaceChildren(...si.map(linea));
+}
+suma.onclick = () => hojaS.showModal();
 let red = 'abre', pend = 0;
 const luz = () => { document.body.dataset.luz = voz ? 'marcha' : red === 'fuera' ? 'aviso' : +$('#estado').dataset.n ? '' : 'hecho'; };
 function textoEstado() {
@@ -268,7 +281,6 @@ for (const q of [$('#tArchivo'), $('#tFoto')]) q.onchange = async () => {
   if (!r.productos.length) { vuelveT(r.foto ? 'No leo ningún producto. Haz la foto de frente, con luz y con el tique llenando la pantalla.' : 'En ese PDF no encuentro productos. ¿Es el tique de Mercadona?'); return; }
   revisa(r);
 };
-const coma = n => n.toFixed(2).replace('.', ',');
 function revisa(r) {
   const hoy = new Date().toLocaleDateString('sv'), nombres = tiques.map(t => t.n), cuadra = r.total !== null && Math.abs(r.suma - r.total) < .016;
   $('#tFecha').max = hoy; $('#tFecha').value = r.fecha && r.fecha <= hoy ? r.fecha : hoy;
@@ -285,7 +297,11 @@ function revisa(r) {
     const f = $('#tFecha').value, antes = new Map(); let k = 0;
     for (const { x, n, p } of filasT) {
       const nombre = n.value.trim().toUpperCase(), id = idTique(nombre), v = +p.value.replace(',', '.'); if (!id || !(v > 0 && v < 10000)) continue;
-      const doc = 'tique/' + id, d = s.uno('ajuste', doc); if (d && d.f > f) continue; // un tique viejo no pisa un precio más nuevo
+      const doc = 'tique/' + id, d = s.uno('ajuste', doc); 
+      if (d && d.f > f) { // un tique viejo no pisa un precio más nuevo, pero sirve de precio anterior
+        if (d.u !== x.u || (d.fa && d.fa >= f)) continue;
+        if (!antes.has(doc)) antes.set(doc, d); s.pon('ajuste', doc, { ...d, pa: v, fa: f }); k++; continue;
+      }
       if (!antes.has(doc)) antes.set(doc, d);
       const ant = d && d.f < f && d.u === x.u ? { pa: d.p, fa: d.f } : d && d.f === f && d.fa ? { pa: d.pa, fa: d.fa } : {};
       s.pon('ajuste', doc, { n: nombre, p: v, u: x.u, f, ...ant }); k++;

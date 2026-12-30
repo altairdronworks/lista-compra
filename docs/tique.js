@@ -159,3 +159,33 @@ export const precioDe = (nombre, tiques) => { const m = parecidos(nombre, tiques
 export const euros = t => t.p.toFixed(2).replace('.', ',') + ' €' + (t.u === 'kg' ? '/kg' : '');
 const MES = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 export const dia = f => { const [a, m, d] = f.split('-'); return `${+d} ${MES[m - 1]}${+a === new Date().getFullYear() ? '' : ' ' + a}`; };
+
+// Lo que costará una línea de la lista. Devuelve {v} o {no: por qué no se puede contar}: nunca cero en silencio.
+const num = x => x === '½' ? .5 : +x.replace(',', '.');
+const PESOS = { kg: ['g', 1000], kilo: ['g', 1000], kilos: ['g', 1000], g: ['g', 1], gr: ['g', 1], gramos: ['g', 1], l: ['ml', 1000], litro: ['ml', 1000], litros: ['ml', 1000], cl: ['ml', 10], ml: ['ml', 1] };
+const PAQUETE = /^(paquete|pack|caja|bolsa|malla|bandeja|manojo)s?$/;
+const PIEZA = /^(uds?|unidad(es)?|lata|botella|bote|brick|brik|garrafa|tarro|rollo|barra|sobre|tableta|carton|cartones)s?$/;
+export function envase(n) { // cuántas piezas trae y cuánto pesa lo que pone en el tique: «P6», «6X1,5L», «12 HUEVOS», «3 KG»
+  const x = limpio(n), h = x.match(/^(\d{1,2})\s+(?:huev|ous)/) || (/huev|\bous\b/.test(x) && x.match(/\b(6|10|12|18|24|30)\b/));
+  const k = h || x.match(/\bp-?(\d{1,2})$/) || x.match(/\bpack[\s-]?(\d{1,2})\b/) || x.match(/\b(\d{1,2})\s?x\s?\d/) || x.match(/\b(\d{1,2})\s?(?:uds?|u)\b/);
+  const m = x.match(/(\d+(?:[.,]\d+)?)\s?(kg|gr|g|cl|ml|l)\b/), q = m && PESOS[m[2]];
+  return { piezas: k ? +k[1] : 1, huevos: !!h || /huev|\bous\b/.test(x), mide: q ? [q[0], num(m[1]) * q[1] * (/\dx?\s?x\s?\d/.test(x) && k ? +k[1] : 1)] : null };
+}
+export function coste(cantidad, t) {
+  if (!t) return { no: 'Sin precio' };
+  const c = limpio(cantidad || '').trim(), m = c.match(/^(½|\d+(?:[.,]\d+)?)\s*([a-zñ]+)?\.?$/), ok = v => ({ v: cent(v) });
+  if (c && !m) return { no: 'No entiendo la cantidad' };
+  const n = m ? num(m[1]) : 1, u = m?.[2] || '', w = PESOS[u];
+  if (t.u === 'kg') return w?.[0] === 'g' ? ok(n * w[1] / 1000 * t.p) : { no: 'Va por kilo. Pon cuántos kilos' };
+  if (!c) return ok(t.p);
+  const e = envase(t.n);
+  if (w) return e.mide?.[0] === w[0] ? ok(Math.ceil(n * w[1] / e.mide[1] - 1e-9) * t.p) : { no: 'No sé cuánto trae el envase' };
+  if (u && !PAQUETE.test(u) && !PIEZA.test(u) && !/^docenas?$/.test(u)) return { no: 'No entiendo la cantidad' };
+  const pz = /^docena/.test(u) ? n * 12 : n;
+  if (!Number.isInteger(pz)) return { no: 'No entiendo la cantidad' };
+  if (PAQUETE.test(u) || (e.piezas === 1 && !e.huevos)) return ok(pz * t.p);
+  if (e.piezas === 1) return { no: 'No sé cuántos trae el envase' };
+  if (e.huevos || pz % e.piezas === 0) return ok(Math.ceil(pz / e.piezas) * t.p);
+  return { no: `Viene de ${e.piezas} en ${e.piezas}. Pon cuántos packs` };
+}
+export const anterior = t => t.fa ? `antes ${euros({ p: t.pa, u: t.u })} el ${dia(t.fa)}` : '';

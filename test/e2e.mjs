@@ -96,7 +96,13 @@ try {
     await p.screenshot({ path: fin + '/precios.png' });
     await p.click('.prod:has(b:text-is("Leche desnatada"))'); await p.selectOption('#ePrecio', 'patata 3 kg'); await p.waitForTimeout(200); await p.screenshot({ path: fin + '/precio.png' }); await p.click('#edita .fuerte'); await espera(async () => /^4,90/.test(await precio(I.p, 'Leche desnatada')), 'corregir un emparejamiento y que se recuerde');
     await p.click('#abreTique'); await p.setInputFiles('#tFoto', fin + '/tique.jpg'); await p.waitForSelector('#tForma:not([hidden])', { timeout: 60000 }); console.log('   ' + await p.textContent('#tTexto')); await p.screenshot({ path: fin + '/tique3.png' });
-    assert.match(await p.textContent('#tTexto'), /^23 líneas\. Suman 65,15 €, igual/); ok('tique en foto: lee todo y cuadra'); await p.click('#tique > .cierra'); }
+    assert.match(await p.textContent('#tTexto'), /^23 líneas\. Suman 65,15 €, igual/); ok('tique en foto: lee todo y cuadra');
+    await p.fill('#tFecha', '2024-05-02'); const iH = await p.$$eval('#tForma li', x => x.findIndex(l => /HUEVOS/.test(l.querySelector('input').value))); await p.locator('#tForma li').nth(iH).locator('input').nth(1).fill('1,95'); await p.click('#tForma .fuerte');
+    await espera(async () => await precio(I.p, 'Huevos') === '2,20 € el 26 jun 2024 antes 1,95 € el 2 may 2024', 'un tique más viejo queda como precio anterior, en los dos móviles');
+    console.log('   ' + await I.p.textContent('#suma')); await p.waitForTimeout(6500); await p.screenshot({ path: fin + '/suma.png' }); await p.click('#suma'); await p.waitForTimeout(250); await p.screenshot({ path: fin + '/cuenta.png' });
+    const uno = await p.$$eval('#cSi li b', x => x.map(y => +y.textContent.replace(' €', '').replace(',', '.'))), n = await p.locator('#cNo li').count(), tot = await p.$$eval('#lista li', x => x.length);
+    assert.equal(uno.length + n, tot); assert.equal(await p.textContent('#suma'), `Unos ${uno.reduce((a, x) => a + x, 0).toFixed(2).replace('.', ',')} €Sin contar ${n} de ${tot}`); ok('la suma cuadra y dice lo que no cuenta');
+    await p.click('#cNo li button:has-text("Tomates")'); await p.fill('#eCantidad', '2 kg'); await p.click('#edita .fuerte'); await espera(async () => (await I.p.textContent('#suma')).endsWith(`Sin contar ${n - 1} de ${tot}`), 'poner los kilos lo mete en la suma'); }
   // sin cobertura
   await A.p.waitForFunction(() => navigator.serviceWorker.controller); await A.c.setOffline(true);
   await A.p.reload(); await A.p.fill('#texto', 'galletas'); await A.p.press('#texto', 'Enter'); await A.p.click('[aria-label="Quitar Pan de molde"]');
