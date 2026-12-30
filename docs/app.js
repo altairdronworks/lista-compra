@@ -71,14 +71,14 @@ function pinta() {
 const suma = $('#suma'), hojaS = $('#cuenta'), coma = n => n.toFixed(2).replace('.', ',');
 function sumaLista() {
   const l = visibles.flatMap(x => items().filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t)).map(i => filas.get(i.id)), no = l.filter(f => f.c.no), si = l.filter(f => !f.c.no);
-  suma.hidden = !l.length || !tiques.length; if (suma.hidden) { if (hojaS.open) hojaS.close(); return; }
+  suma.hidden = !l.length; if (!l.length || !tiques.length) { if (hojaS.open) hojaS.close(); suma.replaceChildren(el('b', {}, 'Añade un tique'), el('span', {}, 'Para ver los precios y la suma')); return; }
   const total = si.length ? `Unos ${coma(si.reduce((a, f) => a + f.c.v, 0))} €` : 'Sin suma todavía', faltan = no.length ? `Sin contar ${no.length} de ${l.length}` : 'Todo contado';
   suma.replaceChildren(el('b', {}, total), el('span', {}, faltan));
   const linea = f => el('li', {}, el('button', { type: 'button', onclick: () => { hojaS.close(); editar(f.it.id); } }, el('span', {}, f.it.nombre + (f.it.cantidad ? `, ${f.it.cantidad}` : ''), f.c.no ? el('small', {}, f.c.no) : ''), f.c.no ? '' : el('b', {}, coma(f.c.v) + ' €')));
   $('#cTotal').textContent = total;
   $('#cNo').hidden = !no.length; $('#cNo ul').replaceChildren(...no.map(linea)); $('#cSi').hidden = !si.length; $('#cSi ul').replaceChildren(...si.map(linea));
 }
-suma.onclick = () => hojaS.showModal();
+suma.onclick = () => tiques.length ? hojaS.showModal() : $('#abreTique').click();
 let red = 'abre', pend = 0;
 const luz = () => { document.body.dataset.luz = voz ? 'marcha' : red === 'fuera' ? 'aviso' : +$('#estado').dataset.n ? '' : 'hecho'; };
 function textoEstado() {

@@ -151,7 +151,8 @@ function puntos(nombre, t) {
   const todo = raices(nombre).filter(x => !ENLACE.has(x) && !MARCA.has(x)), van = todo.filter(x => r.some(y => casa(y, x))).length;
   return { t, van: van / todo.length, primero: Math.min(...donde) === 0 || /^\d/.test(r[0]) ? 1 : 0, largo: r.length };
 }
-export const parecidos = (nombre, tiques) => tiques.map(t => puntos(nombre, t)).filter(Boolean)
+// En la lista también se puede escribir en catalán: «Tomate amanida» es «tomate ensalada».
+export const parecidos = (nombre, tiques, es = traduce(nombre)) => tiques.map(t => [puntos(nombre, t), puntos(es, t)].filter(Boolean).sort((a, b) => b.van - a.van)[0]).filter(Boolean)
   .sort((a, b) => b.van - a.van || b.primero - a.primero || (a.t.f < b.t.f ? 1 : a.t.f > b.t.f ? -1 : 0) || a.largo - b.largo);
 // Solo se pone solo si están todas las palabras: «leche desnatada» no coge el precio de la entera.
 export const precioDe = (nombre, tiques) => { const m = parecidos(nombre, tiques)[0]; return m?.van === 1 ? m.t : null; };

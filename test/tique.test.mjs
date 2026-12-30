@@ -8,7 +8,7 @@ test('unidades y kilos', () => {
   assert.deepEqual(b('MARCILLA ESPRESSO'), [2, 5.3, 'ud', 10.6]); assert.deepEqual(b('BROCOLI'), [1, 2.49, 'kg', 1.59]); assert.deepEqual(b('12 HUEVOS GRANDES-L'), [1, 2.2, 'ud', 2.2]); assert.deepEqual(b('STICK SOLAR FPS50'), [1, 5.5, 'ud', 5.5]);
 });
 const pares = { Leche: 'LECHE ENTERA P6', Leches: 'LECHE ENTERA P6', Huevos: '12 HUEVOS GRANDES-L', Tomates: 'TOMATE ENSALADA', 'Tomate frito': 'TOMATE FRITO CASERO', Patatas: 'PATATA 3 KG', Manzanas: 'MANZ. ROJA ACIDULCE', Calabacín: 'CALABACIN BLANCO', Brócoli: 'BROCOLI', Aguacates: 'AGUACATE BANDEJA', Cerveza: 'CERVEZA 6 X 1 L', Garbanzos: 'GARBANZO M.COCIDO', 'Leche Hacendado': 'LECHE ENTERA P6',
-  'Leche desnatada': undefined, Panceta: undefined, Salmón: undefined, Café: undefined, Jamón: undefined, Queso: 'LONCHAS DE QUESO', Lejía: undefined };
+  'Leche desnatada': undefined, Panceta: undefined, Salmón: undefined, Café: undefined, Jamón: undefined, Queso: 'LONCHAS DE QUESO', Lejía: undefined, 'Tomate amanida': 'TOMATE ENSALADA', Llet: 'LECHE ENTERA P6', Ous: '12 HUEVOS GRANDES-L' };
 for (const [a, b] of Object.entries(pares)) test(`precio de ${a}`, () => assert.equal(de(a), b));
 test('fotos: nombre ya conocido y trozos repetidos', () => {
   assert.equal(yaConocido('LECHE ENTFRA P6', ['LECHE ENTERA P6']), 'LECHE ENTERA P6'); assert.equal(yaConocido('LECHE ENTERA P1', ['LECHE ENTERA P6']), 'LECHE ENTERA P1');
