@@ -48,7 +48,7 @@
   <h2>Editar producto</h2>
   <form method="dialog">
     <label>Producto<input id="eNombre" required maxlength="80"></label>
-    <label>Cantidad<input id="eCantidad" maxlength="30" placeholder="1"></label>
+    <label>Cantidad<input id="eCantidad" maxlength="30" placeholder="1"><small id="eCoste" role="status"></small></label><button id="eKilos" class="otro" type="button" hidden></button>
     <label>Pasillo<select id="eSeccion"></select></label>
     <label id="ePrecios">Precio del tique<select id="ePrecio"></select><small id="eAntes"></small></label>
     <button class="fuerte" value="ok">Guardar</button>
@@ -65,7 +65,7 @@
   <form method="dialog" id="tForma" hidden>
     <label>Fecha de la compra<input type="date" id="tFecha" required></label>
     <ul></ul>
-    <button class="fuerte" value="ok">Guardar precios</button>
+    <div id="tPie"><p id="tNo" role="status" hidden></p><button class="fuerte" id="tGuarda" value="ok">Guardar precios</button></div>
   </form>
   <button class="cierra">Cancelar</button>
 </dialog>

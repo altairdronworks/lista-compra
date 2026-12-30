@@ -1,5 +1,5 @@
 // Entiende las líneas de un tique de Mercadona y busca el precio de cada producto de la lista.
-import { limpio, raices, clave, nucleo, seccionDe, conocida, ENLACE } from './texto.js';
+import { limpio, raices, clave, nucleo, seccionDe, conocida, cifra, ENLACE } from './texto.js';
 import { CAT } from './catala.js';
 
 const n2 = t => +t.replace(/\s/g, '').replace(',', '.');
@@ -69,7 +69,7 @@ export function leeFoto({ lineas, totales = [], fecha }) {
   const f = fecha?.match(/(\d{2})\D(\d{2})\D(\d{4})/);
   return { fecha: f && +f[2] <= 12 && +f[1] <= 31 ? `${f[3]}-${f[2]}-${f[1]}` : '', total: null, totales, productos, suma: suma(productos) };
 }
-const cerca = (a, b) => { const x = idTique(a), y = idTique(b), n = Math.max(x.length, y.length); return n ? 1 - distancia(x, y) / n : 0; };
+export const cerca = (a, b) => { const x = idTique(a), y = idTique(b), n = Math.max(x.length, y.length); return n ? 1 - distancia(x, y) / n : 0; };
 // Un tique largo sale en varias fotos: lo que se repite al final de una y al principio de la otra cuenta una vez.
 export function junta(partes) {
   const ig = (x, y) => (Math.abs(x.imp - y.imp) < .001 ? .6 : 0) + cerca(x.n, y.n) * .6, totales = partes.flatMap(p => p.totales || []);
@@ -83,11 +83,12 @@ export function junta(partes) {
     if (!A.length || !pares.length || pares.length < Math.min(3, A.length - pares[0][0], B.length)) { A.push(...B); continue; }
     for (const [i, j] of pares) {
       const v = A[i], x = B[j], b = v.duda && !x.duda ? x : v, otras = [...new Set([v.imp, x.imp, ...(v.otras || []), ...(x.otras || [])])];
-      A[i] = { ...b, n: v.n, otras: otras.filter(o => o !== b.imp), duda: b.duda || Math.abs(v.imp - x.imp) > .001 };
+      A[i] = { ...b, n: x.n.length > v.n.length && x.n.endsWith(v.n) && /^\p{L}\. /u.test(x.n) ? x.n : v.n, otras: otras.filter(o => o !== b.imp), duda: b.duda || Math.abs(v.imp - x.imp) > .001 };
     }
     A.push(...B.slice(pares.at(-1)[1] + 1));
   }
   let s = suma(r.productos);
+  for (let i = totales.length; i--;) if (totales[i] < s * .75) totales.splice(i, 1); // es una cuota de IVA, no el total
   // Cifras con más de una lectura: vale la combinación, de dos cambios como mucho, que hace cuadrar el total.
   if (totales.length && !totales.some(t => igual(t, s))) {
     const op = r.productos.flatMap(x => (x.otras || []).map(o => ({ x, o }))).slice(0, 40), busca = (i, s, n) => {
@@ -98,7 +99,7 @@ export function junta(partes) {
     };
     for (let n = 1; n < 3; n++) { const v = busca(0, s, n); if (v && new Set(v.map(c => c.x)).size === v.length) { for (const { x, o } of v) { x.p = x.u === 'kg' ? cent(o / x.kg) : cent(o / x.uds); x.imp = o; x.duda = x.repasa = n > 1; } s = suma(r.productos); break; } }
   }
-  r.total ??= totales.find(t => igual(t, s)) ?? totales.find((t, i) => totales.indexOf(t) !== i) ?? totales[0] ?? null;
+  r.total ??= totales.find(t => igual(t, s)) ?? totales.filter((t, i) => totales.indexOf(t) !== i).sort((a, b) => b - a)[0] ?? totales[0] ?? null;
   return { ...r, suma: s };
 }
 
@@ -110,6 +111,7 @@ const distancia = (a, b) => {
 };
 // Si una foto lee «LECHE ENTFRA P6» y ya se conoce «LECHE ENTERA P6», es el mismo producto.
 export function yaConocido(n, nombres) {
+  nombres = nombres.filter(x => corrige(x) === x); // uno guardado con una errata ya sabida no se repite
   const a = idTique(n); let mejor = null, d0 = Math.floor(a.length * .15) + .5;
   for (const x of nombres) {
     const b = idTique(x); if (a === b) return x;
@@ -132,7 +134,7 @@ export function traduce(n) {
 }
 const VOC = [...CAT.keys()].filter(x => x.length >= 5 && !/[ .']/.test(x));
 // Una letra mal leída en una foto: «LLETXIU» es «LLEIXIU».
-const corrige = n => n.replace(/\bOLT\b/, 'OLI').replace(/\bSOTA\b/, 'SOIA').replace(/GIRA-?[S5][O0][L1]/, 'GIRA-SOL').split(' ').map(w => {
+const corrige = n => n.replace(/\bOLT\b/, 'OLI').replace(/\bSOTA\b/, 'SOIA').replace(/\bBL$/, '8L').replace(/\bP[O0EG](?=\s+LLA)/, 'P6').replace(/(\p{L}) NE (?=\p{L})/u, '$1 DE ').replace(/^(\p{L}), /u, '$1. ').replace(/\b[S5][O0]{2}ML\b/, '500ML').replace(/\bZERD\b/, 'ZERO').replace(/(\p{L}{2})0\b/gu, '$1O').replace(/\.1$/, '').replace(/GIRA-?[S5][O0][L1]/, 'GIRA-SOL').split(' ').map(w => {
   const x = limpio(w); if (x.length < 5 || /[^a-zñ-]/.test(x) || CAT.has(x) || conocida(clave(x))) return w;
   const c = VOC.filter(v => Math.abs(v.length - x.length) < 2 && distancia(v, x) === 1); return c.length === 1 ? c[0].toUpperCase() : w;
 }).join(' ');
@@ -168,16 +170,16 @@ const PAQUETE = /^(paquete|pack|caja|bolsa|malla|bandeja|manojo)s?$/;
 const PIEZA = /^(uds?|unidad(es)?|lata|botella|bote|brick|brik|garrafa|tarro|rollo|barra|sobre|tableta|carton|cartones)s?$/;
 export function envase(n) { // cuántas piezas trae y cuánto pesa lo que pone en el tique: «P6», «6X1,5L», «12 HUEVOS», «3 KG»
   const x = limpio(n), h = x.match(/^(\d{1,2})\s+(?:huev|ous)/) || (/huev|\bous\b/.test(x) && x.match(/\b(6|10|12|18|24|30)\b/));
-  const k = h || x.match(/\bp-?(\d{1,2})$/) || x.match(/\bpack[\s-]?(\d{1,2})\b/) || x.match(/\b(\d{1,2})\s?x\s?\d/) || x.match(/\b(\d{1,2})\s?(?:uds?|u)\b/);
+  const k = h || x.match(/\bp-?(\d{1,2})\b/) || x.match(/\bpack[\s-]?(\d{1,2})\b/) || x.match(/\b(\d{1,2})\s?x\s?\d/) || x.match(/\b(\d{1,2})\s?(?:uds?|u)\b/);
   const m = x.match(/(\d+(?:[.,]\d+)?)\s?(kg|gr|g|cl|ml|l)\b/), q = m && PESOS[m[2]];
   return { piezas: k ? +k[1] : 1, huevos: !!h || /huev|\bous\b/.test(x), mide: q ? [q[0], num(m[1]) * q[1] * (/\dx?\s?x\s?\d/.test(x) && k ? +k[1] : 1)] : null };
 }
 export function coste(cantidad, t) {
   if (!t) return { no: 'Sin precio' };
-  const c = limpio(cantidad || '').trim(), m = c.match(/^(½|\d+(?:[.,]\d+)?)\s*([a-zñ]+)?\.?$/), ok = v => ({ v: cent(v) });
+  const c = limpio(cifra(cantidad)).trim(), m = c.match(/^(½|\d+(?:[.,]\d+)?)\s*([a-zñ]+)?\.?$/), ok = v => ({ v: cent(v) });
   if (c && !m) return { no: 'No entiendo la cantidad' };
   const n = m ? num(m[1]) : 1, u = m?.[2] || '', w = PESOS[u];
-  if (t.u === 'kg') return w?.[0] === 'g' ? ok(n * w[1] / 1000 * t.p) : { no: 'Va por kilo. Pon cuántos kilos' };
+  if (t.u === 'kg') return w?.[0] === 'g' ? ok(n * w[1] / 1000 * t.p) : m && !u && !Number.isInteger(n) ? ok(n * t.p) : { no: m && !u ? `Va por kilo. ¿Son ${m[1]} kg?` : 'Va por kilo. Pon cuántos kilos' };
   if (!c) return ok(t.p);
   const e = envase(t.n);
   if (w) return e.mide?.[0] === w[0] ? ok(Math.ceil(n * w[1] / e.mide[1] - 1e-9) * t.p) : { no: 'No sé cuánto trae el envase' };

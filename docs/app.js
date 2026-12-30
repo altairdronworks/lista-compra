@@ -1,9 +1,9 @@
 import { SECCIONES } from './datos.js';
-import { productos, seccionDe, candidatos, frases, clave as claveTexto } from './texto.js';
+import { productos, seccionDe, candidatos, frases, cifra, clave as claveTexto } from './texto.js';
 import { Sinc, llama } from './sinc.js';
 import * as habla from './voz.js';
 import { arrastrable, asa } from './arrastra.js';
-import { precioDe, parecidos, yaConocido, idTique, euros, dia, coste, anterior } from './tique.js';
+import { precioDe, parecidos, yaConocido, idTique, euros, dia, coste, anterior, cerca as parecido } from './tique.js';
 
 const $ = s => document.querySelector(s);
 const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e; };
@@ -190,12 +190,17 @@ function editar(id) {
   $('#ePrecios').hidden = !tiques.length;
   pr.replaceChildren(el('option', { value: '', textContent: 'Sin precio' }), ...[...cerca, ...resto].map(t => el('option', { value: t.id, textContent: `${t.n}, ${euros(t)}` }))); pr.value = t0?.id || '';
   const antes = () => { const t = tiques.find(t => t.id === pr.value); $('#eAntes').textContent = t ? `Comprado el ${dia(t.f)}.` + (t.fa ? ` Antes, ${euros({ p: t.pa, u: t.u })} el ${dia(t.fa)}.` : '') : ''; };
-  pr.onchange = antes; antes();
+  const cuesta = () => {
+    const t = tiques.find(t => t.id === pr.value), q = $('#eCantidad'), c = t && coste(q.value, t), n = t?.u === 'kg' && q.value.trim().match(/^\d+$/)?.[0];
+    $('#eCoste').textContent = c ? c.no || `Unos ${coma(c.v)} €` : ''; $('#eKilos').hidden = !n; $('#eKilos').textContent = `Sí, ${n} kg`; $('#eKilos').onclick = () => { q.value = n + ' kg'; cuesta(); };
+  };
+  pr.onchange = () => { antes(); cuesta(); }; $('#eCantidad').oninput = cuesta; antes(); cuesta();
   $('#edita form').onsubmit = () => {
-    const nombre = $('#eNombre').value.trim() || d.nombre, seccion = $('#eSeccion').value;
+    const nombre = $('#eNombre').value.trim() || d.nombre, seccion = $('#eSeccion').value; let cantidad = cifra($('#eCantidad').value);
+    if (/^(½|\d+,\d+)$/.test(cantidad) && tiques.find(t => t.id === pr.value)?.u === 'kg') cantidad += ' kg';
     if (pr.value !== (t0?.id || '')) s.pon('ajuste', idPrecio(nombre), { t: pr.value });
     if (seccion !== pasilloDe(d.seccion)) s.pon('seccion', claveTexto(nombre).slice(0, 120) || '_', { seccion });
-    if (s.uno('item', id)) s.pon('item', id, { ...d, nombre, cantidad: $('#eCantidad').value.trim(), seccion });
+    if (s.uno('item', id)) s.pon('item', id, { ...d, nombre, cantidad, seccion });
   };
   $('#edita').showModal();
 }
@@ -282,16 +287,25 @@ for (const q of [$('#tArchivo'), $('#tFoto')]) q.onchange = async () => {
   revisa(r);
 };
 function revisa(r) {
-  const hoy = new Date().toLocaleDateString('sv'), nombres = tiques.map(t => t.n), cuadra = r.total !== null && Math.abs(r.suma - r.total) < .016;
+  const hoy = new Date().toLocaleDateString('sv'), nombres = tiques.map(t => t.n), cuadra = r.total !== null && Math.abs(r.suma - r.total) < .016, num = q => +q.value.replace(',', '.');
   $('#tFecha').max = hoy; $('#tFecha').value = r.fecha && r.fecha <= hoy ? r.fecha : hoy;
-  $('#tTexto').textContent = `${r.productos.length === 1 ? '1 línea' : r.productos.length + ' líneas'}. ` + (cuadra ? `Suman ${coma(r.total)} €, igual que el total.` : r.total === null ? 'No veo el total. Repasa los precios.' : `Suman ${coma(r.suma)} € y el total es ${coma(r.total)} €. Repasa los precios.`) + (r.fecha ? '' : ' No he leído la fecha, compruébala.');
   const filasT = r.productos.map(x => {
     if (r.foto) x.n = yaConocido(x.n, nombres);
     const n = el('input', { value: x.n, maxLength: 60, ariaLabel: 'Nombre en el tique', autocomplete: 'off' }), p = el('input', { value: coma(x.p), inputMode: 'decimal', ariaLabel: 'Precio de ' + x.n, autocomplete: 'off' }), v = tiques.find(t => t.id === idTique(x.n));
-    const nota = [x.u === 'kg' ? 'Precio por kilo' : x.uds > 1 ? `Precio de una. Compraste ${x.uds}` : '', v && v.u === x.u && Math.abs(v.p - x.p) > .004 ? `La última vez, ${coma(v.p)} €` : '', x.repasa || (x.duda && !cuadra) ? 'Repasa este' : ''].filter(Boolean).join('. ');
-    return { x, n, p, li: el('li', { className: x.repasa || (x.duda && !cuadra) ? 'duda' : '' }, n, p, el('small', { hidden: !nota, textContent: nota })) };
+    // Si no cuadra, las otras lecturas de ese precio se ofrecen para ponerlas de un toque.
+    const de = i => x.u === 'kg' ? i / x.kg : i / x.uds, otras = cuadra ? [] : [...new Set((x.otras || []).filter(o => o !== x.imp && o < x.imp * 4 && o > x.imp / 4).map(o => coma(de(o))))].filter(o => o !== coma(x.p)), mal = x.repasa || (!cuadra && (x.duda || otras.length));
+    const nota = [x.u === 'kg' ? 'Precio por kilo' : x.uds > 1 ? `Precio de una. Compraste ${x.uds}` : '', v && v.u === x.u && Math.abs(v.p - x.p) > .004 ? `La última vez, ${coma(v.p)} €` : '', mal ? (otras.length ? 'Mira en el tique si pone esto otro' : 'Repasa este') : ''].filter(Boolean).join('. ');
+    p.oninput = () => cuenta();
+    return { x, n, p, leido: p.value, li: el('li', { className: mal ? 'duda' : '' }, n, p, el('small', { hidden: !nota }, nota, ...otras.length ? [el('br'), ...otras.map(o => el('button', { type: 'button', className: 'vale', textContent: o + ' €', onclick: () => { p.value = o; cuenta(); } }))] : [])) };
   });
-  $('#tForma ul').replaceChildren(...filasT.map(f => f.li));
+  // La suma se rehace con cada corrección, para saber cuándo queda bien.
+  const cuenta = () => {
+    const s = filasT.reduce((a, { x, p, leido }) => a + (p.value === leido ? x.imp : (num(p) || 0) * (x.u === 'kg' ? x.kg : x.uds)), 0), falta = r.total === null ? null : Math.round((r.total - s) * 100) / 100, bien = falta !== null && Math.abs(falta) < (Math.abs(s - r.suma) < .001 ? .016 : .025);
+    $('#tTexto').textContent = `${r.productos.length === 1 ? '1 línea' : r.productos.length + ' líneas'}. ` + (bien ? `Suman ${coma(r.total)} €, igual que el total.` : `Suman ${coma(s)} €.`) + (r.fecha ? '' : ' No he leído la fecha, compruébala.');
+    $('#tNo').hidden = bien; $('#tNo').textContent = falta === null ? `Suman ${coma(s)} € y no leo el total. Compáralo con el del tique.` : `No cuadra. El tique dice ${coma(r.total)} € y ${falta > 0 ? 'faltan' : 'sobran'} ${coma(Math.abs(falta))} €. Hay algún precio mal${filasT.some(f => f.li.className) ? ': mira los marcados' : ' o falta un producto'}.`;
+    $('#tGuarda').textContent = bien ? 'Guardar precios' : 'Guardar aunque no cuadre';
+  };
+  $('#tForma ul').replaceChildren(...filasT.map(f => f.li)); cuenta();
   $('#tElige').hidden = true; $('#tForma').hidden = false; hojaT.scrollTop = 0;
   $('#tForma').onsubmit = () => {
     const f = $('#tFecha').value, antes = new Map(); let k = 0;
@@ -306,7 +320,15 @@ function revisa(r) {
       const ant = d && d.f < f && d.u === x.u ? { pa: d.p, fa: d.f } : d && d.f === f && d.fa ? { pa: d.pa, fa: d.fa } : {};
       s.pon('ajuste', doc, { n: nombre, p: v, u: x.u, f, ...ant }); k++;
     }
-    avisa(k ? `Precios guardados: ${antes.size}` : 'No hay precios nuevos que guardar', k ? () => { for (const [doc, d] of antes) s.pon('ajuste', doc, d || {}, !d); } : null);
+    // El mismo tique leído otra vez, mejor: el nombre nuevo sustituye al que se leyó mal.
+    const hoyMismo = [...antes.keys()].map(d => ({ id: d.slice(6), d: s.uno('ajuste', d) })).filter(x => x.d?.f === f);
+    for (const t of tiques) {
+      if (t.f !== f || antes.has('tique/' + t.id)) continue;
+      const m = hoyMismo.filter(x => x.d.u === t.u && Math.abs(x.d.p - t.p) < .001 && parecido(x.d.n, t.n) >= .7).sort((a, b) => parecido(b.d.n, t.n) - parecido(a.d.n, t.n))[0]; if (!m) continue;
+      const { id, ...viejo } = t; antes.set('tique/' + id, viejo); s.pon('ajuste', 'tique/' + id, viejo, true);
+      for (const e of s.todos('ajuste')) if (e.id.startsWith('precio/') && e.data.t === id) { antes.set(e.id, e.data); s.pon('ajuste', e.id, { t: m.id }); }
+    }
+    avisa(k ? `Precios guardados: ${k}` : 'No hay precios nuevos que guardar', k ? () => { for (const [doc, d] of antes) s.pon('ajuste', doc, d || {}, !d); } : null);
   };
 }
 

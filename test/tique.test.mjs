@@ -27,10 +27,15 @@ const enCatalan = { Leche: 'LLET FRESCA SENCERA', Leches: 'LLET FRESCA SENCERA',
 for (const [a, b] of Object.entries(enCatalan)) test(`en catalán, ${a}`, () => assert.equal(precioDe(a, CA)?.n, b));
 
 const kg = { n: 'TOMATE ENSALADA', p: 2, u: 'kg' }, ud = (n, p) => ({ n, p, u: 'ud' });
-for (const [c, t, v] of [['', ud('PAN', 1.6), 1.6], ['3', ud('PAN', 1.6), 4.8], ['2 latas', ud('ATUN', 1.5), 3], ['2 kg', kg, 4], ['½ kg', kg, 1], ['1,5 kg', kg, 3], ['250 g', kg, .5], ['', kg, null], ['4', kg, null],
+for (const [c, t, v] of [['', ud('PAN', 1.6), 1.6], ['3', ud('PAN', 1.6), 4.8], ['2 latas', ud('ATUN', 1.5), 3], ['2 kg', kg, 4], ['½ kg', kg, 1], ['1,5 kg', kg, 3], ['250 g', kg, .5], ['', kg, null], ['4', kg, null], ['1, 5', kg, 3], ['1.5', kg, 3], ['1,5', ud('PAN', 1.6), null], ['6', ud('COLA ZERO P6 LLANDES', 2.1), 2.1],
   ['6', ud('12 HUEVOS GRANDES-L', 2.2), 2.2], ['2 docenas', ud('12 HUEVOS GRANDES-L', 2.2), 4.4], ['½ docena', ud('12 HUEVOS GRANDES-L', 2.2), 2.2], ['6', ud('HUEVOS CAMPEROS', 2), null],
   ['', ud('LECHE ENTERA P6', 8.82), 8.82], ['6', ud('LECHE ENTERA P6', 8.82), 8.82], ['2', ud('LECHE ENTERA P6', 8.82), null], ['2 packs', ud('LECHE ENTERA P6', 8.82), 17.64], ['2 l', ud('LECHE ENTERA P6', 8.82), null],
   ['2 kg', ud('PATATA 3 KG', 4.9), 4.9], ['5 kg', ud('PATATA 3 KG', 4.9), 9.8], ['9 l', ud('BRONCHALES 6X1,5L', 2.34), 2.34], ['500 g', ud('BURGER M VA/CE 1000G', 6.5), 6.5], ['2', ud('BURGER M VA/CE 1000G', 6.5), 13], ['2', ud('STICK SOLAR FPS50', 5.5), 11],
   ['un poco', ud('PAN', 1), null], ['', null, null]])
   test(`coste de ${c || 'uno'} de ${t?.n || 'algo sin precio'}`, () => { const r = coste(c, t); if (v === null) assert(r.no && !('v' in r)); else assert.equal(r.v, v); });
 test('precio anterior', () => { assert.equal(anterior({ p: 2, u: 'kg', pa: 1.8, fa: '2024-05-02' }), 'antes 1,80 €/kg el 2 may 2024'); assert.equal(anterior({ p: 2, u: 'kg' }), ''); });
+test('erratas conocidas de las fotos', () => {
+  const n = x => leeFoto({ lineas: [{ n: x, uds: 1, imp: { v: 1, otras: [], seguro: true } }], fecha: '' }).productos[0].n;
+  assert.equal(n('FONT AGUDES BL'), 'FONT AGUDES 8L'); assert.equal(n('COLA ZERO PO LLANDES'), 'COLA ZERO P6 LLANDES'); assert.equal(n('CEBA NE FIGUERES'), 'CEBA DE FIGUERES'); assert.equal(n('F, TALLS CREMOS'), 'F. TALLS CREMOS');
+  assert.equal(yaConocido('CEBA DE FIGUERES', ['CEBA NE FIGUERES']), 'CEBA DE FIGUERES'); });
+test('una cuota de IVA no se toma por el total', () => { const p = junta([{ fecha: '', totales: [7.82, 7.82], productos: [{ n: 'PAN', uds: 1, p: 50, u: 'ud', imp: 50 }] }]); assert.equal(p.total, null); });

@@ -115,9 +115,11 @@ export function candidatos(descripcion, items) {
 // Para leer en voz alta como lo diría una persona: «2 kg» y «Patatas» es «dos kilos de patatas».
 const UNIDAD = { kg: ['kilo', 'kilos'], g: ['gramo', 'gramos'], gr: ['gramo', 'gramos'], l: ['litro', 'litros'], ml: ['mililitro', 'mililitros'], cl: ['centilitro', 'centilitros'] };
 const FEM = /^(docena|botella|lata|caja|bolsa|barra|bandeja|garrafa|tableta|malla|unidad)/;
+// «1, 5» y «1.5» son 1,5.
+export const cifra = c => (c || '').trim().replace(/(\d)\s*[.,]\s*(?=\d)/g, '$1,');
 export function dilo(nombre, cantidad = '') {
   // Las siglas se quedan; el resto en minúscula para que no cambie el tono a media frase.
-  const n = /^\p{Lu}\p{Ll}/u.test(nombre) ? nombre[0].toLowerCase() + nombre.slice(1) : nombre, c = cantidad.trim();
+  const n = /^\p{Lu}\p{Ll}/u.test(nombre) ? nombre[0].toLowerCase() + nombre.slice(1) : nombre, c = cifra(cantidad);
   if (!c) return n;
   const m = c.match(/^(½|\d+(?:[.,]\d+)?)\s*(\p{L}+)?\.?$/u); if (!m) return `${n}, ${c}`;
   const x = m[1].replace('.', ','), corta = (m[2] || '').toLowerCase();

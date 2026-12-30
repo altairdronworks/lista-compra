@@ -67,48 +67,69 @@ function recta(ps, margen) {
   }
   return mejor;
 }
-// Recorta una columna inclinada y la deja recta.
-function tira(c, r, de, a, y0, y1, margen = 20) {
-  const w = Math.round(a - de) + margen * 2, h = Math.round(y1 - y0) + margen * 2, t = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = t.getContext('2d');
+// El borde de una columna no es recto si el papel se curva: desde la recta, sigue los puntos vecinos y devuelve la x de cada altura.
+function curva(ps, r, margen, alto) {
+  const cerca = (l, y, n) => [...l].sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y)).slice(0, n);
+  const local = (l, y, n) => { const v = cerca(l, y, n), k = []; for (const p of v) for (const q of v) if (q.y - p.y > margen) k.push((q.x - p.x) / (q.y - p.y)); const a = k.length ? mediana(k) : r.a; return mediana(v.map(p => p.x + a * (y - p.y))); };
+  const van = ps.filter(p => Math.abs(r.a * p.y + r.b - p.x) < margen); let faltan = ps.filter(p => !van.includes(p));
+  for (let sigue = van.length >= 3; sigue;) {
+    sigue = false; faltan.sort((p, q) => Math.min(...van.map(v => Math.abs(v.y - p.y))) - Math.min(...van.map(v => Math.abs(v.y - q.y))));
+    for (const p of faltan) if (Math.abs(local(van, p.y, 5) - p.x) < margen) { van.push(p); faltan = faltan.filter(q => q !== p); sigue = true; break; }
+  }
+  if (van.length < 3) return { van, en: y => r.a * y + r.b };
+  const paso = Math.max(4, Math.round(margen / 2)), X = Array.from({ length: Math.ceil(alto / paso) + 2 }, (_, i) => local(van, i * paso, 7)), S = X.map((_, i) => { const v = X.slice(Math.max(0, i - 3), i + 4); return v.reduce((a, x) => a + x, 0) / v.length; });
+  return { van, en: y => { const q = Math.max(0, Math.min(S.length - 1.001, y / paso)), i = Math.floor(q); return S[i] + (S[i + 1] - S[i]) * (q - i); } };
+}
+// Recorta una columna que se tuerce, de «de(y)» a «a(y)», y la deja recta.
+function tira(c, de, a, y0, y1, margen = 20) {
+  let ancho = 0; for (let y = y0; y <= y1; y += 16) ancho = Math.max(ancho, a(y) - de(y));
+  ancho = Math.round(ancho);
+  const w = ancho + margen * 2, h = Math.round(y1 - y0) + margen * 2, t = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = t.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h - margen * 2; y += 2) g.drawImage(c, Math.round(r.a * (y0 + y) + r.b + de), Math.round(y0 + y), Math.round(a - de), 2, margen, y + margen, Math.round(a - de), 2);
+  for (let y = 0; y < h - margen * 2; y += 2) { const x = Math.round(de(y0 + y)), an = Math.min(ancho, Math.round(a(y0 + y)) - x); if (an > 0) g.drawImage(c, x, Math.round(y0 + y), an, 2, margen, y + margen, an, 2); }
   return t;
 }
 const PRECIO = /^\D?\d{1,3}\s?[.,]\s?\d{2}\D?$/;
 /* El papel se curva y el precio queda más alto o más bajo que su nombre. Por eso se leen por separado
    la columna de nombres y la de importes, y luego se casan en orden. */
 export async function lineasFoto(t, c, ver) {
-  const palabras = (await lee(t, c, '11')).flat(), ps = palabras.filter(w => PRECIO.test(w.s));
+  const palabras = (await lee(t, c, '11')).flat(), todos = palabras.filter(w => PRECIO.test(w.s)).sort((a, b) => a.y - b.y);
+  // Del total para abajo hay otra tabla, la del IVA, con las cifras en otro sitio: no cuenta para seguir la columna.
+  const fin = Math.min(...palabras.filter(w => /^\W?(total|targeta|tarjeta|bancaria|base|quota|cuota|impo[sn])/i.test(w.s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && w.y > (todos[2]?.y ?? 1e9)).map(w => w.y - w.h / 2)), ps = todos.filter(w => w.y < fin);
   if (ps.length < 3) return { lineas: [], totales: [] };
   const h = mediana(ps.map(w => w.h)), ancho = mediana(ps.map(w => w.x1 - w.x0));
   let r = recta(ps.map(w => ({ x: w.x1, y: w.y })), h * .9);
   const derecha = ps.filter(w => w.x1 - (r.a * w.y + r.b) > ancho * 1.5); // la columna de importes es la de más a la derecha
   if (derecha.length >= Math.max(3, ps.length * .25)) r = recta(derecha.map(w => ({ x: w.x1, y: w.y })), h * .9);
-  const rel = w => w.x0 - (r.a * w.y + r.b), col = ps.filter(w => Math.abs(w.x1 - (r.a * w.y + r.b)) < h * 1.5);
-  const textos = palabras.filter(w => /[\p{L}]{3}|^\d$/u.test(w.s) && w.c > 40 && rel(w) < -ancho * 2 && Math.abs(w.h - h) < h * .6);
-  const izq = recta(textos.filter(w => /^\d$/.test(w.s)).map(w => ({ x: w.x0, y: w.y })), h * .8);
+  const { van: col, en: B } = curva(ps.map(w => ({ x: w.x1, y: w.y })), r, h * .9, c.height);
+  const rel = w => w.x0 - B(w.y), textos = palabras.filter(w => /[\p{L}]{3}|^\d$/u.test(w.s) && w.c > 40 && rel(w) < -ancho * 2 && Math.abs(w.h - h) < h * .6);
+  const unos = textos.filter(w => /^\d$/.test(w.s)).map(w => ({ x: w.x0, y: w.y })), izq = recta(unos, h * .8);
   const y0 = Math.max(0, Math.min(...col.map(w => w.y)) - h * 5), y1 = Math.min(c.height, Math.max(...col.map(w => w.y)) + h * 3);
-  const bordes = textos.map(rel).sort((a, b) => a - b), medio = (y0 + y1) / 2;
-  const x0 = izq.n >= 5 ? Math.min((izq.a * y0 + izq.b) - (r.a * y0 + r.b), (izq.a * medio + izq.b) - (r.a * medio + r.b), (izq.a * y1 + izq.b) - (r.a * y1 + r.b)) - h : bordes[Math.floor(bordes.length * .03)] - h * 2;
-  const M = 20, cw = ancho / 4, tn = tira(c, r, x0, -ancho * 1.25, y0, y1, M), ti = tira(c, r, -ancho * 1.3, h * .45, y0, y1, M);
+  const bordes = textos.map(rel).sort((a, b) => a - b), I = izq.n >= 5 ? curva(unos, izq, h * .8, c.height).en : null, fijo = bordes[Math.floor(bordes.length * .03)] - h * 2;
+  const L = I ? y => Math.min(I(y) - h, B(y) - ancho * 3) : y => B(y) + fijo;
+  let x0 = 0; for (let y = y0; y <= y1; y += h) x0 = Math.min(x0, L(y) - B(y));
+  const M = 20, cw = ancho / 4, desde = d => y => B(y) + d, tn = tira(c, L, desde(-ancho * 1.25), y0, y1, M), ti = tira(c, desde(-ancho * 1.3), desde(h * .45), y0, y1, M);
   // Los importes se leen cuatro veces, a distinto tamaño y grosor, y gana la lectura más repetida.
   const importes = junta3(await Promise.all([[1, 0], [1.6, 0], [1.3, 1], [2, 0]].map(async ([e, f]) => (await lee(t, escala(ti, e, f), '6', true)).map(l => ({ d: cifras(l.map(w => w.s).join('')), y: mediana(l.map(w => w.y)) / e })))), h);
   const uno = await lee(t, tn, '6'), dos = await lee(t, endereza(uno, tn, cw), '6'), q = M + h;
-  const pieDe = l => /t[o0]ta[l1]|tar[gj]eta|bancar|imp[o0]s|imp[o0]n/i.test(l.map(w => w.s).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '')), buenas = dos.length >= uno.length * .9 ? dos : uno, corte = buenas.findIndex((l, i) => i > 2 && pieDe(l));
+  const pieDe = l => /t[o0]ta[l1]|tar[gj]eta|bancar|\bbase\b|q[uo][uo]ta|cuota|imp[o0]s|imp[o0]n/i.test(l.map(w => w.s).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '')), buenas = dos.length >= uno.length * .9 ? dos : uno, corte = buenas.findIndex((l, i) => i > 2 && pieDe(l));
   const cab = buenas.findIndex((l, i) => i < 8 && /descri|p\W{0,2}\s?un[il1]t|import/i.test(l.map(w => w.s).join(' ')));
   const nombres = buenas.slice(cab + 1, corte < 0 ? undefined : corte).map(l => linea(l, q, cw));
   ver?.({ tn, ti, nombres, importes, h, ancho, r, x0 });
-  const F = /\d{2}[/.-]\d{2}[/.-]20\d{2}/; let fecha = palabras.map(w => w.s).find(x => F.test(x)); const ult = importes.at(-1)?.y || 0;
+  const F = /\d{2}\s?[/.-]\s?\d{2}\s?[/.-]\s?20\d{2}/, busca = s => { const f = s.match(F)?.[0].replace(/\s/g, ''), d = f && new Date(+f.slice(6), f.slice(3, 5) - 1, +f.slice(0, 2)); return d && d <= new Date() && Date.now() - d < 5 * 366 * 864e5 ? f : undefined; }; let fecha; for (const w of palabras) if ((fecha = busca(w.s))) break; 
   if (!fecha && y0 > h * 3) { // la cabecera se lee aparte, con más de un modo
-    const cab = tira(c, r, x0 - h, h, Math.max(0, y0 - h * 12), y0 - h * 2.6, M);
-    for (const k of [0, .07, .14, -.07]) { const l = await lee(t, k ? inclina(cab, () => k) : cab, k ? '6' : '11'), s = l.map(l => l.map(w => w.s).join(' ')).join(' '); ver?.({ cab: s }); if ((fecha = s.match(/\d{2}\s?[/.-]\s?\d{2}\s?[/.-]\s?20\d{2}/)?.[0].replace(/\s/g, ''))) break; }
+    const cab = tira(c, desde(x0 - h), desde(h), Math.max(0, y0 - h * 12), y0 - h * 2.6, M);
+    for (const k of [0, .07, .14, -.07]) { const l = await lee(t, k ? inclina(cab, () => k) : cab, k ? '6' : '11'), s = l.map(l => l.map(w => w.s).join(' ')).join(' '); ver?.({ cab: s }); if ((fecha = busca(s))) break; }
   }
+  const lineas = une(nombres, importes, h), usado = importes.reduce((u, m, i) => lineas.some(l => l.imp === m) ? i : u, -1);
   // Debajo del último producto está el total, en letra el doble de alta.
-  const yp = y0 - M + ult + h * .9, pie = yp < c.height - h * 2 ? tira(c, r, x0, h, yp, Math.min(c.height, yp + h * 9), M) : null, chafa = pie && Object.assign(document.createElement('canvas'), { width: pie.width, height: pie.height >> 1 });
+  const yp = y0 - M + (importes[usado]?.y || 0) + h * .9, pie = yp < c.height - h * 2 ? tira(c, desde(x0), desde(h), yp, Math.min(c.height, yp + h * 9), M) : null, chafa = pie && Object.assign(document.createElement('canvas'), { width: pie.width, height: pie.height >> 1 });
   if (chafa) { chafa.getContext('2d').imageSmoothingQuality = 'high'; chafa.getContext('2d').drawImage(pie, 0, 0, chafa.width, chafa.height); }
   const totales = [];
-  for (const k of chafa ? [chafa, pie] : []) for (const l of await lee(t, k, '6')) totales.push(...(l.map(w => w.s).join(' ').match(/\d{1,4}\s?[.,]\s?\d{2}(?!\d)/g) || []).map(num));
-  const lineas = une(nombres, importes, h), usado = importes.reduce((u, m, i) => lineas.some(l => l.imp === m) ? i : u, -1);
+  for (const k of chafa ? [chafa, pie, escala(chafa, 1.4, 1)] : []) for (const l of await lee(t, k, '6')) {
+    const s = l.map(w => w.s).join(' '), v = (s.match(/\d{1,4}\s?[.,]\s?\d{2}(?!\d)/g) || []).map(num); ver?.({ pie: s });
+    totales.push(...v); if (v.length === 2 && v[0] > v[1]) totales.push(Math.round((v[0] + v[1]) * 100) / 100); // base más cuota de IVA también da el total
+  }
   if (corte > 0) totales.push(...importes.slice(usado + 1).map(m => m.v)); // el total, si va en letra normal, sale en la columna de importes
   ver?.({ totales, fecha });
   return { fecha, totales, lineas };
