@@ -39,14 +39,15 @@ const filas = new Map();
 function fila(it) {
   let f = filas.get(it.id);
   if (!f) {
-    const nombre = el('b'), cant = el('span'), vale = el('small');
-    const abre = el('button', { className: 'prod', type: 'button' }, nombre, cant, vale);
+    const nombre = el('b'), cant = el('span'), quien = el('i'), vale = el('small');
+    const abre = el('button', { className: 'prod', type: 'button' }, nombre, cant, quien, vale);
     const quita = el('button', { className: 'quita', type: 'button', innerHTML: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' });
-    f = { li: el('li', {}, abre, quita), nombre, cant, vale, abre, quita };
+    f = { li: el('li', {}, abre, quita), nombre, cant, quien, vale, abre, quita };
     abre.onclick = () => editar(it.id); quita.onclick = () => quitar(it.id);
     filas.set(it.id, f);
   }
   f.nombre.textContent = it.nombre; f.cant.textContent = it.cantidad || ''; f.cant.hidden = !it.cantidad;
+  f.quien.hidden = !it.q; f.quien.replaceChildren(...it.q ? [el('span', { className: 'oculto' }, 'añadido por '), it.q] : []);
   const t = tiques.length ? precio(it.nombre) : null; f.vale.hidden = !t; f.vale.replaceChildren(...t ? [el('span', {}, el('strong', {}, euros(t)), ' el ' + dia(t.f)), ...t.fa ? [' ', el('span', { className: 'antes' }, anterior(t))] : []] : []);
   f.it = it; f.t = t; f.c = coste(it.cantidad, t);
   f.quita.setAttribute('aria-label', 'Quitar ' + it.nombre);
@@ -99,6 +100,13 @@ function quitar(id, texto, alDeshacer) {
   s.pon('item', id, d, true);
   avisa(texto || `${d.nombre}, quitado`, () => { s.pon('item', nuevoId(), d); alDeshacer?.(); });
 }
+// Quién usa este móvil. Se guarda aquí y viaja en cada producto que se añade; si no se pone, todo sigue igual.
+const yo = () => memo.get('compra:yo') || '', hojaQ = $('#quien');
+const pintaYo = () => { $('#pideYo').hidden = memo.get('compra:yo') !== null; $('#cambiaYo').textContent = yo() ? `Este móvil es de ${yo()}. Cambiar` : 'Poner de quién es este móvil'; };
+const pideYo = () => { $('#yo').value = yo(); hojaQ.showModal(); };
+$('#pideYo').onclick = pideYo; $('#cambiaYo').onclick = pideYo; pintaYo();
+hojaQ.querySelector('form').onsubmit = () => { memo.set('compra:yo', $('#yo').value.replace(/\s+/g, ' ').trim()); pintaYo(); if (yo()) avisa(`Listo. Lo que añadas aquí saldrá como ${yo()}`); };
+$('#ahoraNo').onclick = () => { if (memo.get('compra:yo') === null) memo.set('compra:yo', ''); pintaYo(); };
 function anadir(texto) {
   const ps = productos(texto); if (!ps.length) return false;
   const ap = aprendido(), hay = new Map(items().map(i => [claveTexto(i.nombre), i])), puestos = [], ya = [];
@@ -107,7 +115,7 @@ function anadir(texto) {
     p.nombre = p.nombre.slice(0, 80);
     const k = claveTexto(p.nombre), v = hay.get(k);
     if (v) { if (p.cantidad && p.cantidad !== v.cantidad) { const { id, ...d } = v; s.pon('item', id, { ...d, cantidad: p.cantidad }); } ya.push(p.nombre); continue; }
-    const id = nuevoId(), d = { ...p, seccion: seccionDe(p.nombre, ap), t: t++ };
+    const id = nuevoId(), d = { ...p, seccion: seccionDe(p.nombre, ap), t: t++, ...yo() ? { q: yo() } : {} };
     hay.set(k, { id, ...d }); s.pon('item', id, d); puestos.push({ id, d });
   }
   const m = [puestos.length && 'Añadido: ' + puestos.map(p => p.d.nombre).join(', '), ya.length && 'Ya estaba: ' + ya.join(', ')].filter(Boolean).join('. ');
@@ -184,6 +192,7 @@ micro.onclick = () => {
 for (const d of document.querySelectorAll('.hoja')) { d.querySelector('.cierra')?.addEventListener('click', () => d.close()); if (d.id !== 'entra') d.addEventListener('click', e => e.target === d && d.close()); }
 function editar(id) {
   const d = s.uno('item', id); if (!d) return;
+  $('#eQuien').hidden = !d.q; $('#eQuien').textContent = d.q ? `Lo añadió ${d.q}.` : '';
   $('#eNombre').value = d.nombre; $('#eCantidad').value = d.cantidad || '';
   $('#eSeccion').replaceChildren(...orden().map(x => el('option', { value: x, textContent: nombreDe(x) }))); $('#eSeccion').value = pasilloDe(d.seccion);
   const t0 = precio(d.nombre), pr = $('#ePrecio'), cerca = parecidos(d.nombre, tiques).map(x => x.t), resto = tiques.filter(t => !cerca.includes(t)).sort((a, b) => a.n.localeCompare(b.n, 'es'));

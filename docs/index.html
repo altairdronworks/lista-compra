@@ -27,6 +27,7 @@
   <button id="invita" class="plano" aria-label="Invitar"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M19 7v6M16 10h6"/></svg></button>
 </header>
   <button id="suma" class="suma" type="button" aria-haspopup="dialog" hidden></button>
+  <button id="pideYo" class="suma" type="button" hidden><b>¿De quién es este móvil?</b><span>Para saber quién añade cada cosa</span></button>
   <div id="lista"></div>
   <div id="vacia" hidden><h2>No falta nada</h2><p>Pulsa el micrófono y di, por ejemplo: «leche, huevos y dos kilos de patatas».</p></div>
 </main>
@@ -45,7 +46,7 @@
 </dialog>
 <dialog id="elige" class="hoja"><h2></h2><p></p><div class="opciones"></div><button class="cierra">Ninguno de estos</button></dialog>
 <dialog id="edita" class="hoja">
-  <h2>Editar producto</h2>
+  <h2>Editar producto</h2><p id="eQuien" hidden></p>
   <form method="dialog">
     <label>Producto<input id="eNombre" required maxlength="80"></label>
     <label>Cantidad<input id="eCantidad" maxlength="30" placeholder="1"><small id="eCoste" role="status"></small></label><button id="eKilos" class="otro" type="button" hidden></button>
@@ -71,7 +72,7 @@
 </dialog>
 <dialog id="pasillos" class="hoja">
   <h2>Orden de los pasillos</h2><p>De la entrada a las cajas. Arrástralos por los puntos. Toca un nombre para cambiarlo, dividirlo o juntarlo. Se guarda solo.</p>
-  <button type="button" class="otro" id="nuevoPasillo">Añadir un pasillo</button><ol></ol><button class="fuerte" id="ordenListo">Listo</button>
+  <button type="button" class="otro" id="nuevoPasillo">Añadir un pasillo</button><button type="button" class="otro" id="cambiaYo"></button><ol></ol><button class="fuerte" id="ordenListo">Listo</button>
 </dialog>
 <dialog id="ficha" class="hoja">
   <h2></h2>
@@ -83,6 +84,14 @@
     <button class="fuerte" value="ok">Guardar</button>
   </form>
   <button class="cierra">Cancelar</button>
+</dialog>
+<dialog id="quien" class="hoja">
+  <h2>¿De quién es este móvil?</h2><p>Tu nombre saldrá junto a lo que añadas desde aquí. Lo verá quien comparta la lista.</p>
+  <form method="dialog">
+    <label>Nombre<input id="yo" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" required></label>
+    <button class="fuerte" value="ok">Guardar</button>
+  </form>
+  <button class="cierra" id="ahoraNo">Ahora no</button>
 </dialog>
 <dialog id="cuenta" class="hoja">
   <h2 id="cTotal"></h2><p>Con el último precio de cada producto en tus tiques. En caja puede cambiar.</p>
