@@ -1,4 +1,4 @@
-const V = 'compra-18';
+const V = 'compra-19';
 const BASE = ['./', 'index.html', 'estilo.css', 'relieve.webp', 'letra/inter.woff2', 'letra/grotesk.woff2', 'app.js', 'arrastra.js', 'datos.js', 'texto.js', 'voz.js', 'tique.js', 'catala.js', 'leetique.js', 'sinc.js', 'config.js', 'manifest.webmanifest', 'naranja-180.png', 'naranja-192.png', 'naranja-512.png', 'naranja-recorte.png', 'lib/zxing.js', 'lib/zxing_reader.wasm'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('compra-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));

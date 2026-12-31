@@ -35,3 +35,16 @@ test('lee la lista como una persona', () => {
   assert.deepEqual(frases([[i('Tomates'), i('Lechuga')], [i('Pan')], [i('Leches', '2'), i('Hinojo')]]), ['Faltan 5 cosas.', 'Tomates y lechuga.', 'Pan.', 'Y por último, 2 leches e hinojo.']);
   assert.deepEqual(frases([[i('Leche')]]), ['Solo falta una cosa: leche.']); assert.deepEqual(frases([]), ['No falta nada.']);
 });
+const u = t => productos(t).map(x => (x.u ? '! ' : '') + (x.cantidad ? x.cantidad + ' | ' : '') + x.nombre);
+for (const [t, e] of Object.entries({
+  'leche urgente': ['! Leche'], 'leche urgente y pan': ['! Leche', 'Pan'], 'leche urgente pan huevos': ['! Leche', 'Pan', 'Huevos'], 'leche y huevos urgentes': ['Leche', '! Huevos'],
+  'leche, urgente': ['! Leche'], 'Urgente leche y pan': ['! Leche', 'Pan'], 'urgentes: leche y pan': ['! Leche', '! Pan'], 'urgente: leche, pan': ['! Leche', '! Pan'],
+  'necesito urgente dos leches': ['! 2 | Leches'], 'dos kilos de patatas urgente': ['! 2 kg | Patatas'], 'leche 2 litros urgente pan': ['! 2 l | Leche', 'Pan'], 'leche que es muy urgente': ['! Leche'],
+  'compra leche con urgencia': ['! Leche'], 'pan y leche urgente.': ['Pan', '! Leche'], 'cosa rara urgente pan': ['! Cosa rara', 'Pan'], 'urgente': [], 'agua urgente, urgente pan': ['! Agua', '! Pan'],
+})) test('urgente: ' + t, () => assert.deepEqual(u(t), e));
+test('lee primero lo urgente', () => {
+  const pan = [{ nombre: 'Pan' }], tom = [{ nombre: 'Tomates' }], le = [{ nombre: 'Leches', cantidad: '2', u: 1 }];
+  assert.deepEqual(frases([tom, pan], le), ['Faltan 3 cosas.', 'Primero, lo urgente: 2 leches.', 'Tomates.', 'Y por último, pan.']);
+  assert.deepEqual(frases([tom], le), ['Faltan 2 cosas.', 'Primero, lo urgente: 2 leches.', 'Y por último, tomates.']);
+  assert.deepEqual(frases([], le), ['Solo falta una cosa, y es urgente: 2 leches.']); assert.deepEqual(frases([], [...le, ...pan]), ['Faltan 2 cosas.', 'Todo es urgente: 2 leches y pan.']);
+});

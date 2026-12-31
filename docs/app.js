@@ -36,34 +36,47 @@ const idPrecio = nombre => 'precio/' + (claveTexto(nombre).slice(0, 100) || '_')
 const precio = nombre => { const e = s.uno('ajuste', idPrecio(nombre)); return e ? tiques.find(t => t.id === e.t) || null : precioDe(nombre, tiques); };
 
 const filas = new Map();
-function fila(it) {
+function fila(it, sitio = '') {
   let f = filas.get(it.id);
   if (!f) {
-    const nombre = el('b'), cant = el('span'), quien = el('i'), vale = el('small');
-    const abre = el('button', { className: 'prod', type: 'button' }, nombre, cant, quien, vale);
+    const nombre = el('b'), cant = el('span'), donde = el('em'), quien = el('i'), vale = el('small');
+    const urge = el('button', { className: 'urge', type: 'button', innerHTML: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500v.01"/></svg>' });
+    const abre = el('button', { className: 'prod', type: 'button' }, nombre, cant, donde, quien, vale);
     const quita = el('button', { className: 'quita', type: 'button', innerHTML: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>' });
-    f = { li: el('li', {}, abre, quita), nombre, cant, quien, vale, abre, quita };
-    abre.onclick = () => editar(it.id); quita.onclick = () => quitar(it.id);
+    f = { li: el('li', {}, urge, abre, quita), urge, nombre, cant, donde, quien, vale, abre, quita };
+    abre.onclick = () => editar(it.id); quita.onclick = () => quitar(it.id); urge.onclick = () => marcaUrgente(it.id);
     filas.set(it.id, f);
   }
   f.nombre.textContent = it.nombre; f.cant.textContent = it.cantidad || ''; f.cant.hidden = !it.cantidad;
   f.quien.hidden = !it.q; f.quien.replaceChildren(...it.q ? [el('span', { className: 'oculto' }, 'añadido por '), it.q] : []);
   const t = tiques.length ? precio(it.nombre) : null; f.vale.hidden = !t; f.vale.replaceChildren(...t ? [el('span', {}, el('strong', {}, euros(t)), ' el ' + dia(t.f)), ...t.fa ? [' ', el('span', { className: 'antes' }, anterior(t))] : []] : []);
+  f.donde.hidden = !sitio; f.donde.textContent = sitio; f.urge.ariaPressed = String(!!it.u); f.urge.setAttribute('aria-label', `${it.nombre}, urgente`);
   f.it = it; f.t = t; f.c = coste(it.cantidad, t);
   f.quita.setAttribute('aria-label', 'Quitar ' + it.nombre);
   return f.li;
 }
-let moviendo = false, visibles = [];
+// Urgente: «u» dentro del producto. Un móvil sin actualizar no lo enseña, pero lo conserva al editar.
+function marcaUrgente(id) {
+  const d = s.uno('item', id); if (!d) return;
+  const { u, ...resto } = d; s.pon('item', id, u ? resto : { ...resto, u: 1 });
+  const cambio = s.uno('item', id); avisa(`${d.nombre}, ${u ? 'ya no es urgente' : 'urgente'}`, () => { const a = s.uno('item', id); if (a && a.u === cambio.u) marcaUrgente(id); });
+}
+let moviendo = false, visibles = [], urgentes = [], enOrden = [];
 function pinta() {
   if (moviendo) return; // al soltar se repinta
   cargaTiques();
-  const l = items(), porS = {}, c = cambios();
-  for (const it of l) (porS[pasilloDe(it.seccion, c)] ??= []).push(it);
-  $('#lista').replaceChildren(...orden().filter(x => porS[x]).map(x => el('section', {},
+  const l = items().sort((a, b) => a.t - b.t), porS = {}, c = cambios(), o = orden();
+  // Lo urgente va arriba, en el orden del recorrido y con su pasillo al lado; el resto, por pasillos.
+  urgentes = o.flatMap(x => l.filter(i => i.u && pasilloDe(i.seccion, c) === x));
+  for (const it of l) if (!it.u) (porS[pasilloDe(it.seccion, c)] ??= []).push(it);
+  $('#urgentes').hidden = !urgentes.length;
+  $('#urgentes ul').replaceChildren(...urgentes.map(it => fila(it, nombreDe(pasilloDe(it.seccion, c), c))));
+  visibles = o.filter(x => porS[x]);
+  $('#lista').replaceChildren(...visibles.map(x => el('section', {},
     el('div', { className: 'cab' }, el('h2', {}, nombreDe(x, c)), asa(nombreDe(x, c))),
-    el('p', { className: 'resumen', textContent: porS[x].sort((a, b) => a.t - b.t).map(i => i.nombre).join(', ') }),
-    el('ul', {}, ...porS[x].map(fila)))));
-  visibles = orden().filter(x => porS[x]);
+    el('p', { className: 'resumen', textContent: porS[x].map(i => i.nombre).join(', ') }),
+    el('ul', {}, ...porS[x].map(i => fila(i))))));
+  enOrden = [...urgentes, ...visibles.flatMap(x => porS[x])];
   for (const id of filas.keys()) if (!l.some(i => i.id === id)) filas.delete(id);
   $('#vacia').hidden = l.length > 0; sumaLista();
   $('#estado').dataset.n = l.length; textoEstado();
@@ -71,7 +84,7 @@ function pinta() {
 // Suma aproximada de lo que falta. Lo que no se puede contar se dice, no suma cero.
 const suma = $('#suma'), hojaS = $('#cuenta'), coma = n => n.toFixed(2).replace('.', ',');
 function sumaLista() {
-  const l = visibles.flatMap(x => items().filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t)).map(i => filas.get(i.id)), no = l.filter(f => f.c.no), si = l.filter(f => !f.c.no);
+  const l = enOrden.map(i => filas.get(i.id)), no = l.filter(f => f.c.no), si = l.filter(f => !f.c.no);
   suma.hidden = !l.length; if (!l.length || !tiques.length) { if (hojaS.open) hojaS.close(); suma.replaceChildren(el('b', {}, 'Añade un tique'), el('span', {}, 'Para ver los precios y la suma')); return; }
   const total = si.length ? `Unos ${coma(si.reduce((a, f) => a + f.c.v, 0))} €` : 'Sin suma todavía', faltan = no.length ? `Sin contar ${no.length} de ${l.length}` : 'Todo contado';
   suma.replaceChildren(el('b', {}, total), el('span', {}, faltan));
@@ -110,15 +123,15 @@ $('#ahoraNo').onclick = () => { if (memo.get('compra:yo') === null) memo.set('co
 function anadir(texto) {
   const ps = productos(texto); if (!ps.length) return false;
   const ap = aprendido(), hay = new Map(items().map(i => [claveTexto(i.nombre), i])), puestos = [], ya = [];
-  let t = Date.now();
+  let t = Date.now(); const conU = p => p.nombre + (p.u ? ' (urgente)' : '');
   for (const p of ps) {
     p.nombre = p.nombre.slice(0, 80);
     const k = claveTexto(p.nombre), v = hay.get(k);
-    if (v) { if (p.cantidad && p.cantidad !== v.cantidad) { const { id, ...d } = v; s.pon('item', id, { ...d, cantidad: p.cantidad }); } ya.push(p.nombre); continue; }
+    if (v) { if ((p.cantidad && p.cantidad !== v.cantidad) || (p.u && !v.u)) { const { id, ...d } = v, n = { ...d, ...p.cantidad && { cantidad: p.cantidad }, ...p.u && { u: 1 } }; hay.set(k, { id, ...n }); s.pon('item', id, n); } ya.push(conU(p)); continue; }
     const id = nuevoId(), d = { ...p, seccion: seccionDe(p.nombre, ap), t: t++, ...yo() ? { q: yo() } : {} };
     hay.set(k, { id, ...d }); s.pon('item', id, d); puestos.push({ id, d });
   }
-  const m = [puestos.length && 'Añadido: ' + puestos.map(p => p.d.nombre).join(', '), ya.length && 'Ya estaba: ' + ya.join(', ')].filter(Boolean).join('. ');
+  const m = [puestos.length && 'Añadido: ' + puestos.map(p => conU(p.d)).join(', '), ya.length && 'Ya estaba: ' + ya.join(', ')].filter(Boolean).join('. ');
   avisa(m, puestos.length ? () => puestos.forEach(p => s.pon('item', p.id, p.d, true)) : null);
   return true;
 }
@@ -138,8 +151,8 @@ const calla = () => { habla.calla(); marca(false); };
 altavoz.hidden = !habla.hay;
 altavoz.onclick = () => {
   if (leyendo) { calla(); return; }
-  const l = items(), grupos = visibles.map(x => l.filter(i => pasilloDe(i.seccion) === x).sort((a, b) => a.t - b.t));
-  marca(true); habla.di(frases(grupos), { fin: () => marca(false), mal: () => avisa('Este móvil no ha podido leer la lista en voz alta') });
+  const grupos = visibles.map(x => enOrden.filter(i => !i.u && pasilloDe(i.seccion) === x));
+  marca(true); habla.di(frases(grupos, urgentes), { fin: () => marca(false), mal: () => avisa('Este móvil no ha podido leer la lista en voz alta') });
   avisa('Leyendo la lista', abreVoz, 'Cambiar voz');
 };
 const MUESTRA = ['Faltan cuatro cosas.', 'Dos kilos de patatas y tomates.', 'Y por último, leche.'];
@@ -209,7 +222,8 @@ function editar(id) {
     if (/^(½|\d+,\d+)$/.test(cantidad) && tiques.find(t => t.id === pr.value)?.u === 'kg') cantidad += ' kg';
     if (pr.value !== (t0?.id || '')) s.pon('ajuste', idPrecio(nombre), { t: pr.value });
     if (seccion !== pasilloDe(d.seccion)) s.pon('seccion', claveTexto(nombre).slice(0, 120) || '_', { seccion });
-    if (s.uno('item', id)) s.pon('item', id, { ...d, nombre, cantidad, seccion });
+    const ahora = s.uno('item', id); // lo que el otro móvil haya cambiado mientras tanto, como lo urgente, se respeta
+    if (ahora) s.pon('item', id, { ...ahora, nombre, cantidad, seccion });
   };
   $('#edita').showModal();
 }

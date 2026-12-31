@@ -53,21 +53,27 @@ const RELLENO = /^(?:(?:vale|a ver|oye|bueno|pues|necesitamos|necesito|hay que|t
 const numero = p => { const q = limpio(p); return q in NUM ? NUM[q] : /^\d+([.,]\d+)?$/.test(q) ? q.replace('.', ',') : null; };
 const unidad = p => p && UNI[limpio(p)];
 
+// «leche urgente», «urgente leche», «dos litros de leche muy urgentes»
+const esUrgente = p => !!p && /^urgentes?[:!]?$/.test(limpio(p));
 function trozo(texto) {
   const ps = texto.trim().split(/\s+/).filter(Boolean);
   const rs = ps.map(p => raices(p).join('') || '_');
   const fuera = [];
-  let it = null;
-  const cierra = () => { if (it && it.p.length) fuera.push(it); it = null; };
+  let it = null, sigue = false, atras = -1; // sigue: lo urgente es lo próximo. atras: ahí acaba un producto ya cerrado por su cantidad
+  const cierra = () => { if (it && it.p.length) { if (sigue) { it.u = 1; sigue = false; } fuera.push(it); } it = null; };
   for (let i = 0; i < ps.length;) {
+    if (esUrgente(ps[i])) {
+      if (it?.p.length) it.u = 1, it.conocido = true; else if (atras === i) fuera.at(-1).u = 1; else sigue = true;
+      i++; continue;
+    }
     const enlazado = i > 0 && it?.p.length && ENLACE.has(rs[i - 1]);
     const n = numero(ps[i]);
     if (n !== null && !enlazado) {
       const u = unidad(ps[i + 1]);
       const tras = i + (u ? 2 : 1);
       // "leche 2 litros": la cantidad va detrás y pertenece a lo anterior
-      const detras = it?.p.length && !it.c && (tras >= ps.length || (u && !/^de$/i.test(ps[tras]) && (numero(ps[tras]) !== null || mayor(rs, tras))));
-      if (detras) { it.c = u ? `${n} ${u}` : `${n}`; i = tras; cierra(); continue; }
+      const detras = it?.p.length && !it.c && (tras >= ps.length || esUrgente(ps[tras]) || (u && !/^de$/i.test(ps[tras]) && (numero(ps[tras]) !== null || mayor(rs, tras))));
+      if (detras) { it.c = u ? `${n} ${u}` : `${n}`; i = atras = tras; cierra(); continue; }
       if (tras < ps.length) {
         cierra();
         it = { p: [], c: u ? `${n} ${u}` : `${n}` };
@@ -91,16 +97,22 @@ function trozo(texto) {
   return fuera.map(x => {
     while (x.p.length > 1 && ENLACE.has(raices(x.p.at(-1)).join(''))) x.p.pop();
     const nombre = x.p.join(' ');
-    return { nombre: nombre[0].toUpperCase() + nombre.slice(1), cantidad: x.c === '1' ? '' : x.c };
+    return { nombre: nombre[0].toUpperCase() + nombre.slice(1), cantidad: x.c === '1' ? '' : x.c, ...x.u ? { u: 1 } : {} };
   });
 }
 export function productos(texto) {
   let t = ' ' + texto.replace(/\s+/g, ' ').trim() + ' ';
   t = t.replace(/\b(?:un |1 )?(kilo|litro) y medio\b/gi, '1.5 $1s').replace(/\b(dos|tres|2|3) (kilos|litros) y medio\b/gi, (_, n, u) => `${numero(n)}.5 ${u}`)
     .replace(/\bpor favor\b/gi, ' ').replace(/(\d)\s*(kg|g|gr|l)\b/gi, '$1 $2');
-  return t.split(/\n|;|,(?!\d)|\.(?!\d)|\s+(?:y|e|más|mas|también|tambien)\s+(?!medi[oa]\b)/i)
+  t = t.replace(/\s(?:que )?(?:(?:es|son|muy|s[uú]per|bastante) )*(urgentes?)(?=[\s,.;:!])/gi, ' $1').replace(/\s(?:con (?:mucha )?urgencia|urgentemente)(?=[\s,.;:!])/gi, ' urgente');
+  const todo = /^\s*(?:urgentes[\s:,]|urgente:)/i.test(t), fuera = []; // «urgentes: leche y pan» vale para todo lo que sigue
+  const partes = t.split(/\n|;|,(?!\d)|\.(?!\d)|\s+(?:y|e|más|mas|también|tambien)\s+(?!medi[oa]\b)/i)
     .map(s => { const q = s.trim(); const m = limpio(q + ' ').match(RELLENO); return m && limpio(q).length === q.length ? q.slice(m[0].length) : q; })
-    .filter(s => s.trim()).flatMap(trozo);
+    .filter(s => s.trim());
+  for (const s of partes) { // «leche, urgente»: suelto, es de lo anterior
+    if (s.trim().split(/\s+/).every(esUrgente)) { if (fuera.length) fuera.at(-1).u = 1; } else fuera.push(...trozo(s));
+  }
+  return todo ? fuera.map(p => ({ ...p, u: 1 })) : fuera;
 }
 // Qué cosas de la lista pueden ser el producto escaneado, de más a menos probable.
 export function candidatos(descripcion, items) {
@@ -131,9 +143,10 @@ export function dilo(nombre, cantidad = '') {
 const y = (a, b) => `${a} ${/^h?i(?![aeou])/i.test(b) ? 'e' : 'y'} ${b}`;
 export const enumera = l => l.length < 2 ? l.join('') : y(l.slice(0, -1).join(', '), l.at(-1));
 // Una frase por pasillo, sin nombrarlo: así suena a lista dicha de viva voz y las pausas marcan el cambio de pasillo.
-export function frases(grupos) {
-  const n = grupos.flat().length; if (!n) return ['No falta nada.'];
-  const f = grupos.map(g => enumera(g.map(i => dilo(i.nombre, i.cantidad)))), may = t => t[0].toUpperCase() + t.slice(1);
-  if (n === 1) return [`Solo falta una cosa: ${f[0]}.`];
-  return [`Faltan ${n} cosas.`, ...f.map((t, i) => i && i === f.length - 1 ? `Y por último, ${t}.` : may(t) + '.')];
+export function frases(grupos, urgente = []) {
+  const n = grupos.flat().length + urgente.length; if (!n) return ['No falta nada.'];
+  const di = g => enumera(g.map(i => dilo(i.nombre, i.cantidad))), f = grupos.map(di), may = t => t[0].toUpperCase() + t.slice(1);
+  if (n === 1) return [`Solo falta una cosa${urgente.length ? ', y es urgente' : ''}: ${f[0] || di(urgente)}.`];
+  const u = urgente.length ? [`${f.length ? 'Primero, lo urgente' : 'Todo es urgente'}: ${di(urgente)}.`] : [];
+  return [`Faltan ${n} cosas.`, ...u, ...f.map((t, i) => (i || u.length) && i === f.length - 1 ? `Y por último, ${t}.` : may(t) + '.')];
 }

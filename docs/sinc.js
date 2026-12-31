@@ -46,8 +46,10 @@ export class Sinc {
       if (e.mala) { this.activa = false; return; }
     }
     this.activa = false;
+    // Al volver la cobertura el primer intento a veces aún falla: si queda algo por enviar se insiste antes.
+    const espera = this.fallos ? Math.min(2000 * 2 ** Math.min(this.fallos, 4), this.cola.size ? 8000 : 30000) : 4000;
     const prisa = this.otra && (!this.fallos || this.vuelve); this.vuelve = false; this.otra = false;
-    if (document.visibilityState === 'visible') this.t = setTimeout(() => this.sinc(), prisa ? 50 : Math.min(4000 * 2 ** Math.min(this.fallos, 3), 30000));
+    if (document.visibilityState === 'visible') this.t = setTimeout(() => this.sinc(), prisa ? 50 : espera);
   }
   arranca() {
     const vuelve = () => { if (document.visibilityState === 'visible') { this.vuelve = this.activa; this.fallos = 0; this.sinc(); } };
